@@ -32,7 +32,7 @@ const PLATFORM_FIELDS: Record<
 > = {
   paper: [{ key: "starting_balance", label: "Starting Balance (USD)", placeholder: "10000", type: "number" }],
   mt5: [
-    { key: "base_url", label: "mt5-httpapi URL", placeholder: "http://localhost:8888" },
+    { key: "base_url", label: "Bridge server URL", placeholder: "http://localhost:8888" },
     { key: "broker", label: "Broker key", placeholder: "roboforex" },
     { key: "account", label: "Account key", placeholder: "main" },
     { key: "token", label: "API token", placeholder: "bearer token" },
@@ -180,7 +180,7 @@ export function AccountsView() {
                   </SelectTrigger>
                   <SelectContent className="border-zinc-800 bg-zinc-950">
                     <SelectItem value="paper">Paper (simulated)</SelectItem>
-                    <SelectItem value="mt5">MetaTrader 5 (mt5-httpapi)</SelectItem>
+                    <SelectItem value="mt5">MetaTrader 5</SelectItem>
                     <SelectItem value="tradelocker">TradeLocker</SelectItem>
                     <SelectItem value="matchtrader">Match-Trader</SelectItem>
                   </SelectContent>
@@ -210,7 +210,7 @@ export function AccountsView() {
             ))}
             {platform === "mt5" && (
               <p className="rounded-lg border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-300/80">
-                Runs <span className="font-semibold">mt5-httpapi</span> (codeberg.org/psyb0t/mt5-httpapi) with your MT5
+                Runs a <span className="font-semibold">MetaTrader 5 bridge</span> with your MT5
                 terminal in a Windows VM. If the URL is unreachable the account binds with status
                 <span className="font-mono"> error</span> and can be synced later.
               </p>

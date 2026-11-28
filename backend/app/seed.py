@@ -2,8 +2,12 @@
 
 Creates (only when the DB has no users):
   * demo user  demo@emporion.local / demo1234  (role admin — full UI access)
-  * 3 paper accounts: Master (10k), Follower A (5k), Follower B (20k)
+  * 4 paper accounts: Group Leader (10k), Prop Follower (5k), Swing Follower
+    (20k), Scalper (3k)
   * one active copier (lot_multiplier 100%) with equity protection
+  * an account GROUP with a leader — demonstrating follow-the-leader: the
+    group auto-maintains its own copier (master = leader)
+  * one paused demo strategy hooked to the leader account
   * a couple of historical closed trades on the master for analytics
 
 Set EMPORION_SEED_DEMO=0 to disable.
@@ -17,6 +21,7 @@ from .events import EventBus
 from .security import hash_password
 from .services import accounts as accounts_svc
 from .services import copiers as copiers_svc
+from .services import groups as groups_svc
 from .services import trading
 
 DEMO_EMAIL = "demo@emporion.local"
@@ -38,21 +43,24 @@ async def seed_if_fresh(db: Database, bus: EventBus, brokers: dict) -> bool:
     )
     bus.emit(uid, "user.registered", {"email": DEMO_EMAIL, "role": "admin", "seed": True})
 
-    master = None
+    leader = None
     followers = []
     try:
-        master = await _bind(db, bus, brokers, uid, "paper", "Demo Master (paper)",
+        leader = await _bind(db, bus, brokers, uid, "paper", "Group Leader (paper)",
                              {"starting_balance": 10_000})
-        followers.append(await _bind(db, bus, brokers, uid, "paper", "Follower A (paper)",
+        followers.append(await _bind(db, bus, brokers, uid, "paper", "Prop Follower (paper)",
                                      {"starting_balance": 5_000}))
-        followers.append(await _bind(db, bus, brokers, uid, "paper", "Follower B (paper)",
+        followers.append(await _bind(db, bus, brokers, uid, "paper", "Swing Follower (paper)",
                                      {"starting_balance": 20_000}))
+        extra = await _bind(db, bus, brokers, uid, "paper", "Scalper (paper)",
+                            {"starting_balance": 3_000})
     except Exception:  # noqa: BLE001 — seeding must never crash startup
         return False
 
+    # classic copier (leader -> the two followers)
     copiers_svc.create_copier(db, bus, uid, {
         "name": "Main Copier — 1:1 mirror",
-        "master_account_id": master["id"],
+        "master_account_id": leader["id"],
         "risk_type": "lot_multiplier",
         "risk_params": {"multiplier": 1.0},
         "followers": [{"account_id": f["id"]} for f in followers],
@@ -64,7 +72,47 @@ async def seed_if_fresh(db: Database, bus: EventBus, brokers: dict) -> bool:
         "start_active": True,
     })
 
-    await _seed_history(db, bus, brokers, uid, master["id"])
+    # follow-the-leader group: leader + members; auto-syncs its own copier
+    try:
+        group = groups_svc.create_group(
+            db, uid, "Alpha Desk", "Leader trades, everyone follows (auto copier)",
+            leader_account_id=leader["id"])
+        groups_svc.add_member(db, uid, group["id"], followers[0]["id"])
+        groups_svc.add_member(db, uid, group["id"], followers[1]["id"])
+        groups_svc.add_member(db, uid, group["id"], extra["id"])
+        # activate the group copier with a 50% size policy
+        g = db.one("SELECT id FROM copiers WHERE group_id=?", (group["id"],))
+        if g:
+            db.execute(
+                "UPDATE copiers SET status='active', risk_type='lot_multiplier',"
+                " risk_params='{\"multiplier\":0.5}', updated_at=? WHERE id=?",
+                (now(), g["id"]))
+    except Exception:  # noqa: BLE001
+        pass
+
+    # demo strategy hooked to the leader (paused — one click to start)
+    try:
+        sid = new_id()
+        db.execute(
+            "INSERT INTO strategies(id,user_id,name,description,account_id,group_id,symbols,"
+            "rules,risk,execution,status,created_at,updated_at)"
+            " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            (sid, uid, "EURUSD Momentum", "MA(9/21) cross on EURUSD, trades the leader account",
+             leader["id"],
+             db.one("SELECT id FROM account_groups WHERE user_id=? LIMIT 1", (uid,))["id"],
+             db.j(["EURUSD"]),
+             db.j({"entry": {"kind": "ma_cross", "fast": 9, "slow": 21},
+                   "exit": {"kind": "ma_cross", "fast": 21, "slow": 9},
+                   "cooldown_sec": 1800}),
+             db.j({"lot": 0.1, "sl_pips": 20}),
+             db.j({"mode": "market", "trailing": {"trail_start_pips": 15, "distance_pips": 10,
+                                                  "step_pips": 2}}),
+             "paused", now(), now()),
+        )
+    except Exception:  # noqa: BLE001
+        pass
+
+    await _seed_history(db, bus, brokers, uid, leader["id"])
     return True
 
 

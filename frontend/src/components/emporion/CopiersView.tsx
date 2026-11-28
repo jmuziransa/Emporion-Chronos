@@ -224,6 +224,11 @@ export function CopiersView() {
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-zinc-100">{c.name}</span>
                     <StatusBadge status={c.status} />
+                    {c.group_id && (
+                      <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-400">
+                        group
+                      </span>
+                    )}
                   </div>
                   <div className="mt-1 text-sm text-zinc-500">
                     Master <span className="text-zinc-300">{c.master_label}</span> ({c.master_platform}) →{" "}

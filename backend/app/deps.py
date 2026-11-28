@@ -24,7 +24,12 @@ def get_brokers(request: Request) -> dict:
 
 
 def get_engine(request: Request):
-    return request.app.state.engine
+    """The EngineHub (all engines).  app.state.engine is the hub."""
+    return request.app.state.engines
+
+
+def get_engines(request: Request):
+    return request.app.state.engines
 
 
 def _user_from_jwt(token: str, db: Database) -> sqlite3.Row | None:

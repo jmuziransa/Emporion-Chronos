@@ -52,7 +52,7 @@ export function AuthPanel() {
           <h1 className="text-2xl font-bold tracking-tight text-zinc-50">
             Emporion <span className="text-amber-400">Chronos</span>
           </h1>
-          <p className="mt-1 text-sm text-zinc-500">One trade. Every account. Any platform.</p>
+          <p className="mt-1 text-sm text-zinc-500">Copier · Groups · Strategies · Smart execution · Monitoring</p>
         </div>
 
         <div className="rounded-2xl border border-zinc-800 bg-zinc-900/60 p-6 backdrop-blur">
@@ -129,7 +129,7 @@ export function AuthPanel() {
             <Zap className="mr-1.5 h-4 w-4" /> Explore the live demo (paper trading)
           </Button>
           <p className="mt-3 text-center text-xs text-zinc-600">
-            Demo ships with 3 paper accounts and an active 1:1 copier.
+            Demo ships with a leader account, followers, a follow-the-leader group and a starter strategy.
           </p>
         </div>
       </div>

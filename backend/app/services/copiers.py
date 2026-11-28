@@ -4,7 +4,7 @@ from __future__ import annotations
 import sqlite3
 
 from ..database import Database, new_id, now
-from ..engine.sizing import MAX_LOT_DEFAULT, MIN_LOT_DEFAULT
+from ..engines.copying.sizing import MAX_LOT_DEFAULT, MIN_LOT_DEFAULT
 from ..events import EventBus
 
 RISK_TYPES = ("fixed_lot", "lot_multiplier", "balance_multiplier",
@@ -200,6 +200,7 @@ def serialize_copier(db: Database, row: sqlite3.Row) -> dict:
         "master_account_id": row["master_account_id"],
         "master_label": master["label"] if master else "?",
         "master_platform": master["platform"] if master else "?",
+        "group_id": row["group_id"],
         "status": row["status"],
         "risk_type": row["risk_type"],
         "risk_params": Database.pj(row["risk_params"], {}),

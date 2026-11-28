@@ -1,7 +1,7 @@
 """Sizing tests — all 5 TradersConnect risk types + caps."""
 import pytest
 
-from app.engine.sizing import SizingInput, compute_volume
+from app.engines.copying.sizing import SizingInput, compute_volume
 
 
 def _inp(**kw):

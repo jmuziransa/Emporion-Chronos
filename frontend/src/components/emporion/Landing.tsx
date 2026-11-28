@@ -1,248 +1,249 @@
 "use client";
 
-import { useState } from "react";
-import { Clock3, ArrowRight, Check } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import {
+  Clock3,
+  Copy,
+  Users,
+  BrainCircuit,
+  Split,
+  ShieldCheck,
+  Wallet,
+  Globe2,
+  Activity,
+  ArrowRight,
+  GitBranch,
+  Zap,
+  Check,
+} from "lucide-react";
 
-const FEATURES = [
+const PILLARS = [
   {
+    icon: <Copy className="h-5 w-5 text-amber-400" />,
     title: "Trade Copier",
-    text: "Fire one trade — every follower account mirrors it in the same engine cycle. Master → followers, any platform.",
+    text: "Replicate trades across accounts and brokers with TradersConnect-parity controls: 5 risk types, symbol mapping, filters, trading hours, reverse mode, equity guard and live copier logs.",
   },
   {
-    title: "5 Risk Types",
-    text: "Fixed lot, lot multiplier, balance multiplier, fixed balance multiplier, and fixed % risk with master-SL sizing.",
+    icon: <Users className="h-5 w-5 text-amber-400" />,
+    title: "Account Groups — Follow the Leader",
+    text: "Bundle accounts into a group, pick a leader, and every position opened on the leader — manually, by a strategy, or by a TWAP schedule — is executed on every member automatically.",
   },
   {
-    title: "Equity Protection",
-    text: "24/7 equity floor and max-daily-loss guard per follower. Breach → close all, pause, alert — automatically.",
+    icon: <BrainCircuit className="h-5 w-5 text-amber-400" />,
+    title: "Strategies",
+    text: "Rule-driven strategies (MA cross, RSI, breakouts, schedules) hooked to your main account. When that account leads a group, the strategy trades for the whole group.",
   },
   {
-    title: "Auto Symbol Mapping",
-    text: "Matching symbols sync automatically; map the mismatches (EURUSD.a → EURUSD) per copier.",
+    icon: <Split className="h-5 w-5 text-amber-400" />,
+    title: "Smart Order Routing",
+    text: "TWAP slicing to minimise slippage, trailing stop-losses, take-profit ladders with staged partial closes — every order type a serious desk needs.",
   },
   {
-    title: "Trade Filters",
-    text: "Include/exclude symbols, UTC trading-hours windows, copy expiry, strict close, reverse mode.",
+    icon: <Wallet className="h-5 w-5 text-amber-400" />,
+    title: "Multi-Broker Accounts",
+    text: "Connect MetaTrader 5, TradeLocker and Match-Trader accounts alongside a built-in paper broker — one dashboard for every platform you trade.",
   },
   {
-    title: "Copier Logs",
-    text: "Every copy, skip and failure recorded with reasons — full audit trail for every leg.",
+    icon: <Globe2 className="h-5 w-5 text-amber-400" />,
+    title: "Market Intelligence",
+    text: "Live indices, commodities, FX and crypto quotes plus fear & greed — powered by your self-hosted worldmonitor feed, with keyless public sources as fallback.",
   },
   {
-    title: "Analyzer",
-    text: "ROI, win rate, drawdown, profit factor per account and across the whole portfolio.",
+    icon: <Activity className="h-5 w-5 text-amber-400" />,
+    title: "24/7 Monitoring",
+    text: "The monitoring engine watches account health, copier errors, strategy signals and engine liveness — alerts land in the dashboard the moment anything degrades.",
   },
   {
-    title: "Cross-Platform",
-    text: "MetaTrader 5 (via mt5-httpapi), TradeLocker, Match-Trader — plus a built-in paper broker.",
-  },
-  {
-    title: "Kill Switch",
-    text: "One switch blocks every new order platform-wide. Prop-firm safe, instantly.",
+    icon: <ShieldCheck className="h-5 w-5 text-amber-400" />,
+    title: "5-Layer Risk Pipeline",
+    text: "Kill switch, trading-hours blackout, lot caps, daily-loss limits and hard equity floors guard every order — manual or copied. Nothing executes without passing.",
   },
 ];
 
-const PLATFORMS = ["MetaTrader 5", "TradeLocker", "Match-Trader", "Paper (built-in)"];
-
-const PLANS = [
-  {
-    name: "Self-Hosted",
-    price: "Free",
-    note: "run it on your own hardware",
-    features: ["Unlimited accounts", "All copier features", "Paper broker included", "Community support"],
-  },
-  {
-    name: "Dedicated",
-    price: "$29",
-    note: "per month · your own environment",
-    features: [
-      "Unique IP & machine ID",
-      "mt5-httpapi VM included",
-      "Priority engine interval",
-      "Everything in Self-Hosted",
-    ],
-    highlight: true,
-  },
-  {
-    name: "Analyzer+",
-    price: "$49",
-    note: "per month · analytics add-on",
-    features: ["Extended analytics history", "Drawdown heatmaps", "Alert routing (email/Telegram)", "Everything in Dedicated"],
-  },
+const FLOW = [
+  { step: "1", title: "Strategy fires", text: "A rule signal (or your manual trade) lands on the main account." },
+  { step: "2", title: "Execution engine", text: "Smart routing fills it — market, or TWAP slices; trailing + ladder attach automatically." },
+  { step: "3", title: "Leader detected", text: "The copying engine sees the leader's position within one cycle." },
+  { step: "4", title: "Group follows", text: "Every member account executes the same trade, sized by its own risk policy." },
+  { step: "5", title: "Monitored", text: "Health, latency, partial closes and alerts stream into Monitoring — via API." },
 ];
 
-export function Landing({ onEnter }: { onEnter: () => void }) {
-  const [waitlist, setWaitlist] = useState("");
+export function Landing() {
+  const router = useRouter();
 
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100">
       {/* nav */}
-      <header className="sticky top-0 z-40 border-b border-zinc-800/60 bg-zinc-950/80 backdrop-blur">
+      <header className="sticky top-0 z-20 border-b border-zinc-800/60 bg-zinc-950/80 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between px-6 py-4">
           <div className="flex items-center gap-2">
             <Clock3 className="h-6 w-6 text-amber-400" />
-            <span className="text-lg font-bold tracking-tight">
+            <span className="text-sm font-bold tracking-tight">
               Emporion <span className="text-amber-400">Chronos</span>
             </span>
           </div>
-          <button
-            onClick={onEnter}
-            className="flex items-center gap-1.5 rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-zinc-950 transition hover:bg-amber-400"
+          <Button
+            onClick={() => router.push("/dashboard")}
+            className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
           >
-            Open Platform <ArrowRight className="h-4 w-4" />
-          </button>
+            Open Dashboard <ArrowRight className="ml-1 h-4 w-4" />
+          </Button>
         </div>
       </header>
 
       {/* hero */}
-      <section className="relative overflow-hidden">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-30"
-          style={{
-            background:
-              "radial-gradient(60% 50% at 50% 0%, rgba(245,158,11,0.18) 0%, rgba(245,158,11,0) 70%)",
-          }}
-        />
-        <div className="relative mx-auto max-w-6xl px-6 py-24 text-center">
-          <div className="mx-auto mb-6 w-fit rounded-full border border-amber-500/30 bg-amber-500/10 px-4 py-1.5 text-xs font-medium text-amber-300">
-            Cross-platform trade copier · rebuilt from trading-bot, improved
-          </div>
-          <h1 className="mx-auto max-w-3xl text-4xl font-extrabold leading-tight tracking-tight sm:text-6xl">
-            One trade. Every account.
-            <br />
-            <span className="text-amber-400">Any platform.</span>
-          </h1>
-          <p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-zinc-400">
-            Emporion Chronos mirrors your trades across every connected account — with full risk
-            control, equity protection, and complete transparency on every copied leg.
+      <section className="mx-auto max-w-6xl px-6 pb-16 pt-20 text-center">
+        <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-500/30 bg-amber-500/10 px-3 py-1 text-xs font-medium text-amber-300">
+          <Zap className="h-3 w-3" /> One platform for your entire trading operation
+        </div>
+        <h1 className="mx-auto max-w-4xl text-4xl font-bold leading-tight tracking-tight sm:text-5xl">
+          Copy trades. Lead groups. Run strategies.
+          <span className="block text-amber-400">Execute everything, everywhere.</span>
+        </h1>
+        <p className="mx-auto mt-6 max-w-2xl text-base leading-relaxed text-zinc-400">
+          Emporion Chronos is a self-hosted trading platform: a cross-broker trade copier,
+          follow-the-leader account groups, rule-driven strategies, smart order routing with
+          TWAP / trailing / ladders, market intelligence and 24/7 monitoring — all wired
+          together through one API.
+        </p>
+        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+          <Button
+            size="lg"
+            onClick={() => router.push("/dashboard")}
+            className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+          >
+            Launch the Dashboard <ArrowRight className="ml-1 h-4 w-4" />
+          </Button>
+          <Button
+            size="lg"
+            variant="outline"
+            className="border-zinc-700 bg-zinc-900 text-zinc-200 hover:bg-zinc-800"
+            onClick={() => router.push("/dashboard")}
+          >
+            Try the demo account
+          </Button>
+        </div>
+        <p className="mt-3 text-xs text-zinc-600">
+          demo@emporion.local · demo1234 — fresh instances seed a leader, followers, a group and a strategy.
+        </p>
+      </section>
+
+      {/* pillars */}
+      <section className="border-t border-zinc-800/60 bg-zinc-900/30 py-16">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="text-center text-2xl font-semibold">Everything the platform does</h2>
+          <p className="mt-2 text-center text-sm text-zinc-500">
+            Not just a copy trader — a full trading desk, and every piece talks to the others.
           </p>
-          <div className="mt-10 flex flex-col items-center justify-center gap-3 sm:flex-row">
-            <button
-              onClick={onEnter}
-              className="flex items-center gap-2 rounded-xl bg-amber-500 px-7 py-3.5 font-semibold text-zinc-950 shadow-lg shadow-amber-500/20 transition hover:bg-amber-400"
-            >
-              Start copying now <ArrowRight className="h-4 w-4" />
-            </button>
-            <span className="text-sm text-zinc-500">Paper-trading demo included — no signup needed</span>
-          </div>
-          <div className="mt-14 flex flex-wrap items-center justify-center gap-3">
-            {PLATFORMS.map((p) => (
-              <span
-                key={p}
-                className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-2 text-sm font-medium text-zinc-300"
+          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+            {PILLARS.map((p) => (
+              <div
+                key={p.title}
+                className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 transition hover:border-amber-500/40"
               >
-                {p}
-              </span>
+                <div className="mb-3">{p.icon}</div>
+                <h3 className="mb-2 text-sm font-semibold text-zinc-100">{p.title}</h3>
+                <p className="text-xs leading-relaxed text-zinc-500">{p.text}</p>
+              </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* features */}
-      <section className="border-t border-zinc-800/60 bg-zinc-950">
-        <div className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="text-center text-3xl font-bold tracking-tight">
-            Copy with precision. Cap your risk.
+      {/* follow the leader flow */}
+      <section className="py-16">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="text-center text-2xl font-semibold">
+            How a signal becomes <span className="text-amber-400">everyone&apos;s trade</span>
           </h2>
-          <p className="mx-auto mt-3 max-w-xl text-center text-zinc-400">
-            Every feature is designed for one thing: replicate your edge across accounts without
-            letting one mistake cascade.
+          <p className="mx-auto mt-2 max-w-2xl text-center text-sm text-zinc-500">
+            Strategies hook to a main account. If that account leads a group, the platform
+            follows the leader — a position opened on the main account is executed on every
+            follower, then tracked by the monitoring engine. Any service can drive the same
+            flow via API.
           </p>
-          <div className="mt-12 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {FEATURES.map((f) => (
-              <div
-                key={f.title}
-                className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-6 transition hover:border-amber-500/40"
-              >
-                <h3 className="font-semibold text-amber-300">{f.title}</h3>
-                <p className="mt-2 text-sm leading-relaxed text-zinc-400">{f.text}</p>
+          <div className="mt-10 grid gap-4 md:grid-cols-5">
+            {FLOW.map((f) => (
+              <div key={f.step} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+                <div className="mb-2 flex h-7 w-7 items-center justify-center rounded-full bg-amber-500/15 text-xs font-bold text-amber-300">
+                  {f.step}
+                </div>
+                <h4 className="mb-1 text-sm font-semibold">{f.title}</h4>
+                <p className="text-xs leading-relaxed text-zinc-500">{f.text}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* pricing */}
-      <section className="border-t border-zinc-800/60">
-        <div className="mx-auto max-w-6xl px-6 py-20">
-          <h2 className="text-center text-3xl font-bold tracking-tight">Simple, transparent pricing</h2>
-          <p className="mt-3 text-center text-zinc-400">Cancel anytime. No contracts. Self-host forever free.</p>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {PLANS.map((p) => (
-              <div
-                key={p.name}
-                className={`rounded-2xl border p-7 ${
-                  p.highlight
-                    ? "border-amber-500/50 bg-gradient-to-b from-amber-500/10 to-transparent"
-                    : "border-zinc-800 bg-zinc-900/40"
-                }`}
-              >
-                <div className="flex items-baseline justify-between">
-                  <h3 className="font-semibold text-zinc-100">{p.name}</h3>
-                  {p.highlight && (
-                    <span className="rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-medium text-amber-300">
-                      Recommended
-                    </span>
-                  )}
-                </div>
-                <div className="mt-4">
-                  <span className="text-4xl font-extrabold">{p.price}</span>
-                  <span className="ml-2 text-sm text-zinc-500">{p.note}</span>
-                </div>
-                <ul className="mt-6 space-y-2.5">
-                  {p.features.map((ft) => (
-                    <li key={ft} className="flex items-center gap-2 text-sm text-zinc-300">
-                      <Check className="h-4 w-4 shrink-0 text-emerald-400" /> {ft}
-                    </li>
-                  ))}
-                </ul>
-                <button
-                  onClick={onEnter}
-                  className={`mt-7 w-full rounded-xl py-2.5 text-sm font-semibold transition ${
-                    p.highlight
-                      ? "bg-amber-500 text-zinc-950 hover:bg-amber-400"
-                      : "border border-zinc-700 text-zinc-200 hover:border-amber-500/50"
-                  }`}
-                >
-                  Get started
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* cta + footer */}
-      <footer className="border-t border-zinc-800/60">
-        <div className="mx-auto max-w-6xl px-6 py-14">
-          <div className="rounded-2xl border border-zinc-800 bg-zinc-900/40 p-10 text-center">
-            <h3 className="text-2xl font-bold">Stop copying trades by hand.</h3>
-            <p className="mx-auto mt-2 max-w-md text-sm text-zinc-400">
-              Markets move in seconds. Let Chronos mirror every fill while you keep total control.
-            </p>
-            <div className="mx-auto mt-6 flex max-w-md gap-2">
-              <input
-                value={waitlist}
-                onChange={(e) => setWaitlist(e.target.value)}
-                placeholder="you@example.com"
-                className="flex-1 rounded-xl border border-zinc-800 bg-zinc-950 px-4 py-2.5 text-sm outline-none placeholder:text-zinc-600 focus:border-amber-500/50"
-              />
-              <button
-                onClick={onEnter}
-                className="rounded-xl bg-amber-500 px-5 py-2.5 text-sm font-semibold text-zinc-950 hover:bg-amber-400"
-              >
-                Launch app
-              </button>
+      {/* architecture */}
+      <section className="border-t border-zinc-800/60 bg-zinc-900/30 py-16">
+        <div className="mx-auto grid max-w-6xl items-center gap-10 px-6 lg:grid-cols-2">
+          <div>
+            <div className="mb-3 inline-flex items-center gap-2 text-xs font-medium uppercase tracking-widest text-amber-400">
+              <GitBranch className="h-3.5 w-3.5" /> Engine architecture
             </div>
+            <h2 className="text-2xl font-semibold">Four engines, one API</h2>
+            <p className="mt-4 text-sm leading-relaxed text-zinc-400">
+              Each engine lives in its own module — copying, execution, strategies and
+              monitoring — supervised by a central hub. They share one event bus, one
+              database, and every capability is exposed over REST:
+            </p>
+            <ul className="mt-5 space-y-2 text-sm text-zinc-300">
+              {[
+                "copiers / groups / strategies / smart-orders routers",
+                "partial-close propagation from leader to followers",
+                "idempotent order IDs — retries never double-send",
+                "WebSocket event stream for the live dashboard",
+                "worldmonitor-backed market data endpoints",
+              ].map((t) => (
+                <li key={t} className="flex items-start gap-2">
+                  <Check className="mt-0.5 h-4 w-4 shrink-0 text-emerald-400" /> {t}
+                </li>
+              ))}
+            </ul>
+            <Button
+              onClick={() => router.push("/dashboard")}
+              className="mt-6 bg-amber-500 text-zinc-950 hover:bg-amber-400"
+            >
+              See it live <ArrowRight className="ml-1 h-4 w-4" />
+            </Button>
           </div>
-          <div className="mt-10 flex flex-col items-center justify-between gap-4 text-xs text-zinc-600 sm:flex-row">
-            <span>© {new Date().getFullYear()} Emporion Chronos — recovered from trading-bot & rebuilt.</span>
-            <span>
-              Trading involves substantial risk. Paper accounts are simulated; nothing here is
-              financial advice.
-            </span>
+          <div className="rounded-xl border border-zinc-800 bg-zinc-950 p-5 font-mono text-xs leading-relaxed text-zinc-400">
+            <div className="text-zinc-600"># the flow, end to end</div>
+            <div><span className="text-amber-400">strategies</span> ──signal──▶ <span className="text-amber-400">execution</span></div>
+            <div className="pl-24">│ TWAP · trailing · ladder</div>
+            <div className="pl-24">▼ fills on the LEADER account</div>
+            <div><span className="text-amber-400">copying</span> ──group copier──▶ followers</div>
+            <div className="pl-24">│ open · modify · partial-close · close</div>
+            <div className="pl-24">▼</div>
+            <div><span className="text-amber-400">monitoring</span> ──alerts──▶ dashboard + API</div>
+            <div className="mt-3 text-zinc-600"># every service consumes it via REST</div>
+            <div>GET /api/monitoring/overview · POST /api/smart-orders/twap</div>
+            <div>POST /api/groups/{"{id}"}/leader · POST /api/trading/intents</div>
           </div>
         </div>
+      </section>
+
+      {/* final CTA */}
+      <section className="py-20 text-center">
+        <h2 className="text-3xl font-semibold">Your desk is waiting.</h2>
+        <p className="mx-auto mt-3 max-w-xl text-sm text-zinc-500">
+          Open the dashboard to connect accounts, build a group, start a strategy and watch
+          the engines work.
+        </p>
+        <Button
+          size="lg"
+          onClick={() => router.push("/dashboard")}
+          className="mt-6 bg-amber-500 text-zinc-950 hover:bg-amber-400"
+        >
+          Go to Dashboard <ArrowRight className="ml-1 h-4 w-4" />
+        </Button>
+      </section>
+
+      <footer className="border-t border-zinc-800/60 py-8 text-center text-xs text-zinc-600">
+        Emporion Chronos — self-hosted trading platform · MT5 via mt5-httpapi · monitoring by worldmonitor
       </footer>
     </div>
   );

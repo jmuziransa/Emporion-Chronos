@@ -12,7 +12,7 @@ from fastapi.testclient import TestClient  # noqa: E402
 
 from app.brokers.paper import PaperBroker  # noqa: E402
 from app.database import Database  # noqa: E402
-from app.engine.service import CopyEngine  # noqa: E402
+from app.engines.copying import CopyEngine  # noqa: E402
 from app.events import EventBus  # noqa: E402
 from app.main import create_app  # noqa: E402
 

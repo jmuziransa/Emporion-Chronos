@@ -156,3 +156,95 @@ class KillSwitchIn(BaseModel):
 
 class ApiKeyIn(BaseModel):
     label: str = "ops"
+
+
+# ---------------------------------------------------------------- groups
+class GroupIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    description: str = ""
+    leader_account_id: Optional[str] = None
+
+
+class GroupPatch(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    leader_account_id: Optional[str] = None
+    status: Optional[str] = None
+
+
+class GroupMemberIn(BaseModel):
+    account_id: str
+
+
+class LeaderIn(BaseModel):
+    account_id: str
+
+
+# ---------------------------------------------------------------- strategies
+class StrategyIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    description: str = ""
+    account_id: str                       # hooked main (leader) account
+    group_id: Optional[str] = None
+    symbols: list[str] = Field(min_length=1)
+    rules: dict = Field(default_factory=dict)
+    risk: dict = Field(default_factory=dict)
+    execution: dict = Field(default_factory=dict)
+    start_active: bool = False
+
+
+class StrategyPatch(BaseModel):
+    name: Optional[str] = None
+    description: Optional[str] = None
+    account_id: Optional[str] = None
+    group_id: Optional[str] = None
+    symbols: Optional[list[str]] = None
+    rules: Optional[dict] = None
+    risk: Optional[dict] = None
+    execution: Optional[dict] = None
+    status: Optional[str] = None          # active | paused
+
+
+# ---------------------------------------------------------------- smart orders
+class SmartOrderIn(BaseModel):
+    """Attach a trailing stop or TP ladder to an open position."""
+    position_id: str
+    kind: str                             # trailing_stop | tp_ladder
+    config: dict | list = Field(default_factory=dict)   # trailing: dict, ladder: rungs list
+
+
+class TwapIn(BaseModel):
+    """Submit a TWAP (time-weighted) order — sliced to minimise slippage."""
+    account_id: str
+    symbol: str = Field(min_length=1, max_length=32)
+    side: str
+    volume: float = Field(gt=0)
+    sl: Optional[float] = None
+    tp: Optional[float] = None
+    slices: int = Field(default=4, ge=2, le=50)
+    window_sec: float = Field(default=60, gt=0, le=3600)
+    comment: str = ""
+
+
+# ---------------------------------------------------------------- trading (smart routing)
+class OrderIntentIn(BaseModel):
+    """Manual order with smart-routing extras (TWAP mode / trailing / ladder)."""
+    account_id: str
+    symbol: str = Field(min_length=1, max_length=32)
+    side: str
+    order_type: str = "market"
+    volume: float = Field(gt=0)
+    price: Optional[float] = None
+    sl: Optional[float] = None
+    tp: Optional[float] = None
+    deviation: float = 20
+    comment: str = ""
+    client_order_id: str = ""
+    execution: dict = Field(default_factory=dict)      # {"mode": "twap", ...}
+    trailing: dict = Field(default_factory=dict)
+    tp_ladder: list[dict] = Field(default_factory=list)
+
+
+# ---------------------------------------------------------------- monitoring
+class AlertResolveIn(BaseModel):
+    resolved: bool = True

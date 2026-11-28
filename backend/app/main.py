@@ -14,7 +14,7 @@ from .api import ALL_ROUTERS
 from .brokers import build_registry
 from .config import settings
 from .database import Database
-from .engine.service import CopyEngine
+from .engines import EngineHub
 from .events import EventBus
 from .seed import seed_if_fresh
 
@@ -29,7 +29,8 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
     db = Database(settings.db_path)
     bus = EventBus(db)
     brokers = build_registry()
-    engine = CopyEngine(db, bus, brokers, settings_obj=settings)
+    engines = EngineHub(db, bus, brokers, settings_obj=settings)
+    engine = engines  # app.state.engine keeps the hub (back-compat alias .engine)
     do_seed = seed is None or seed
 
     @contextlib.asynccontextmanager
@@ -39,18 +40,18 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
             with contextlib.suppress(Exception):
                 await seed_if_fresh(db, bus, brokers)
         if start_engine and settings.engine_enabled:
-            await engine.start()
+            await engines.start()
         yield
-        await engine.stop()
+        await engines.stop()
         db.close()
 
     app = FastAPI(
         title=settings.app_name,
         version=__version__,
         description=(
-            "Emporion-Chronos — cross-platform trade copier. "
-            "Recovered & rebuilt from trading-bot; TradersConnect-parity features; "
-            "MT5 via mt5-httpapi."
+            "Emporion-Chronos — trading platform: copier, account groups "
+            "(follow-the-leader), strategies, smart order routing (TWAP / trailing / "
+            "TP ladders), monitoring and market intelligence. MT5 via mt5-httpapi."
         ),
         lifespan=lifespan,
     )
@@ -59,6 +60,7 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
     app.state.bus = bus
     app.state.brokers = brokers
     app.state.engine = engine
+    app.state.engines = engines
 
     app.add_middleware(
         CORSMiddleware,
@@ -76,7 +78,8 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
         return {
             "status": "ok",
             "version": __version__,
-            "engine": engine.status(),
+            "engine": engines.copying.status(),
+            "engines": engines.status(),
         }
 
     return app

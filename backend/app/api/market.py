@@ -1,4 +1,4 @@
-"""Market router — sentiments, economic calendar, news."""
+"""Market router — quotes, sentiments, economic calendar, news."""
 from __future__ import annotations
 
 from typing import Annotated
@@ -10,6 +10,12 @@ from ..deps import get_current_user, get_db
 from ..services import market
 
 router = APIRouter(prefix="/market", tags=["market"])
+
+
+@router.get("/quotes")
+async def quotes(user: Annotated[dict, Depends(get_current_user)]):
+    """Live indices/commodities/FX/crypto + fear&greed (worldmonitor-backed)."""
+    return await market.quotes()
 
 
 @router.get("/sentiments")

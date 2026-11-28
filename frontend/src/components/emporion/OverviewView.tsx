@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, fmtMoney } from "@/lib/api";
-import { useSession } from "@/lib/store";
+import { useRouter } from "next/navigation";
 import type { PortfolioOverview } from "@/lib/types";
 import { StatCard, EmptyState, StatusBadge } from "./bits";
 import { EventFeed } from "./EventFeed";
@@ -37,7 +37,7 @@ export function OverviewView() {
     };
   }, []);
 
-  const { setView } = useSession();
+  const router = useRouter();
 
   if (loading) {
     return (
@@ -121,7 +121,7 @@ export function OverviewView() {
               {overview.per_account.map((a) => (
                 <button
                   key={a.account_id}
-                  onClick={() => setView("accounts")}
+                  onClick={() => router.push("/dashboard/accounts")}
                   className="flex w-full items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-left transition hover:border-amber-500/40"
                 >
                   <div>
@@ -149,7 +149,7 @@ export function OverviewView() {
               {copiers.map((c) => (
                 <button
                   key={c.id}
-                  onClick={() => setView("copiers")}
+                  onClick={() => router.push("/dashboard/copier")}
                   className="flex w-full items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2 text-left transition hover:border-amber-500/40"
                 >
                   <div>

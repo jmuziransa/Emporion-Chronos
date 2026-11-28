@@ -1,8 +1,13 @@
 """SQLite (WAL) data layer — thin DAL, Postgres-swappable later.
 
-Single source of truth for users, broker-account bindings, copiers,
-orders/positions/deals mirrors, copy links, copier logs, events and equity
-snapshots.  The engine and the REST API both go through this module.
+Single source of truth for users, broker-account bindings, copiers, account
+groups, strategies, smart orders, orders/positions/deals mirrors, copy links,
+copier logs, events, equity snapshots and monitor alerts.  The engines and
+the REST API both go through this module.
+
+The canonical schema lives in `backend/db/schema.sql`; `backend/db/` also
+ships the SQL migrations and seed notes and is committed to git (the runtime
+*.db binary stays ignored — see backend/db/README.md).
 """
 from __future__ import annotations
 
@@ -12,8 +17,13 @@ import threading
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 
 from .config import settings
+
+# backend/db/schema.sql is the source of truth when present; the embedded
+# copy below is the fallback so frozen builds keep working.
+_DB_DIR = Path(__file__).resolve().parent.parent / "db"
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS users (
@@ -82,6 +92,7 @@ CREATE TABLE IF NOT EXISTS copiers (
   strict_close            INTEGER NOT NULL DEFAULT 1,
   copy_existing_on_create INTEGER NOT NULL DEFAULT 0,
   equity_guard            TEXT NOT NULL DEFAULT '{}',
+  group_id                TEXT,                              -- set for auto-synced group copiers
   created_at              TEXT NOT NULL,
   updated_at              TEXT NOT NULL
 );
@@ -111,7 +122,7 @@ CREATE TABLE IF NOT EXISTS orders (
   broker_ticket   TEXT,
   filled_price    REAL,
   filled_volume   REAL,
-  source          TEXT NOT NULL DEFAULT 'manual',  -- manual | copier
+  source          TEXT NOT NULL DEFAULT 'manual',  -- manual | copier | strategy | smart_order
   copier_id       TEXT,
   copy_link_id    TEXT,
   reason          TEXT,
@@ -210,6 +221,82 @@ CREATE TABLE IF NOT EXISTS engine_state (
   value TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS account_groups (
+  id                TEXT PRIMARY KEY,
+  user_id           TEXT NOT NULL,
+  name              TEXT NOT NULL,
+  description       TEXT NOT NULL DEFAULT '',
+  leader_account_id TEXT,                    -- the lead account: its trades are copied to members
+  status            TEXT NOT NULL DEFAULT 'active',
+  created_at        TEXT NOT NULL,
+  updated_at        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS account_group_members (
+  id          TEXT PRIMARY KEY,
+  group_id    TEXT NOT NULL,
+  account_id  TEXT NOT NULL,
+  added_at    TEXT NOT NULL,
+  UNIQUE(group_id, account_id)
+);
+
+CREATE TABLE IF NOT EXISTS strategies (
+  id             TEXT PRIMARY KEY,
+  user_id        TEXT NOT NULL,
+  name           TEXT NOT NULL,
+  description    TEXT NOT NULL DEFAULT '',
+  account_id     TEXT NOT NULL,              -- hooked main (leader) account
+  group_id       TEXT,                       -- optional group context (fan-out via leader)
+  symbols        TEXT NOT NULL DEFAULT '[]',
+  rules          TEXT NOT NULL DEFAULT '{}', -- {"entry": {...}, "exit": {...}, "cooldown_sec": 300}
+  risk           TEXT NOT NULL DEFAULT '{}', -- {"lot": 0.1} or {"risk_percent": 1, "sl_pips": 20}
+  execution      TEXT NOT NULL DEFAULT '{}', -- {"mode": "market"|"twap", "trailing": {...}, "tp_ladder": [...]}
+  status         TEXT NOT NULL DEFAULT 'paused',
+  last_signal_at TEXT,
+  created_at     TEXT NOT NULL,
+  updated_at     TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS strategy_signals (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  strategy_id  TEXT NOT NULL,
+  user_id      TEXT NOT NULL,
+  ts           TEXT NOT NULL,
+  symbol       TEXT NOT NULL,
+  side         TEXT NOT NULL,
+  volume       REAL NOT NULL,
+  reason       TEXT,
+  order_id     TEXT,
+  position_id  TEXT,
+  status       TEXT NOT NULL DEFAULT 'executed',  -- executed | rejected | skipped
+  detail       TEXT
+);
+
+CREATE TABLE IF NOT EXISTS smart_orders (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  account_id  TEXT NOT NULL,
+  position_id TEXT,
+  kind        TEXT NOT NULL,                 -- trailing_stop | tp_ladder | twap
+  config      TEXT NOT NULL DEFAULT '{}',
+  state       TEXT NOT NULL DEFAULT '{}',
+  status      TEXT NOT NULL DEFAULT 'active',    -- active | done | canceled | failed
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS monitor_alerts (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT,
+  severity   TEXT NOT NULL DEFAULT 'info',   -- info | warning | critical
+  source     TEXT NOT NULL,                  -- account | copier | strategy | engine
+  code       TEXT NOT NULL,
+  message    TEXT NOT NULL,
+  payload    TEXT NOT NULL DEFAULT '{}',
+  created_at TEXT NOT NULL,
+  resolved_at TEXT
+);
+
 CREATE INDEX IF NOT EXISTS ix_orders_coid     ON orders(user_id, client_order_id);
 CREATE INDEX IF NOT EXISTS ix_positions_acc   ON positions(account_id, status);
 CREATE INDEX IF NOT EXISTS ix_links_copier    ON copy_links(copier_id, master_ref);
@@ -218,7 +305,39 @@ CREATE INDEX IF NOT EXISTS ix_events_user     ON events(user_id, id);
 CREATE INDEX IF NOT EXISTS ix_deals_acc       ON deals(account_id, ts);
 CREATE INDEX IF NOT EXISTS ix_eq_acc          ON equity_snapshots(account_id, ts);
 CREATE INDEX IF NOT EXISTS ix_clogs_copier    ON copier_logs(copier_id, id);
+CREATE INDEX IF NOT EXISTS ix_groups_user     ON account_groups(user_id);
+CREATE INDEX IF NOT EXISTS ix_gm_group        ON account_group_members(group_id);
+CREATE INDEX IF NOT EXISTS ix_strats_user     ON strategies(user_id, status);
+CREATE INDEX IF NOT EXISTS ix_signals_strat   ON strategy_signals(strategy_id, id);
+CREATE INDEX IF NOT EXISTS ix_smart_user      ON smart_orders(user_id, status);
+CREATE INDEX IF NOT EXISTS ix_alerts_user     ON monitor_alerts(user_id, id);
 """
+
+
+def _load_schema() -> str:
+    """Prefer backend/db/schema.sql (committed to git) over the embedded copy."""
+    try:
+        f = _DB_DIR / "schema.sql"
+        if f.is_file():
+            return f.read_text()
+    except OSError:
+        pass
+    return _SCHEMA
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    """Lightweight forward migrations for databases created by older builds."""
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(copiers)")}
+    if cols and "group_id" not in cols:
+        conn.execute("ALTER TABLE copiers ADD COLUMN group_id TEXT")
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS schema_migrations ("
+        "  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL,"
+        "  applied_at TEXT NOT NULL)")
+    conn.executemany(
+        "INSERT OR IGNORE INTO schema_migrations(name, applied_at) VALUES(?,?)",
+        [("001_initial_schema", now()), ("002_groups_strategies_smart_orders", now())],
+    )
 
 
 def now() -> str:
@@ -239,7 +358,8 @@ class Database:
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA journal_mode=WAL")
         self._conn.execute("PRAGMA foreign_keys=ON")
-        self._conn.executescript(_SCHEMA)
+        self._conn.executescript(_load_schema())
+        _migrate(self._conn)
         self._conn.commit()
 
     # --- low level ---

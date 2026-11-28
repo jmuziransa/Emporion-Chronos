@@ -1,5 +1,5 @@
 """Risk pipeline tests — 5 layers in order."""
-from app.engine.risk import (
+from app.engines.risk import (
     RiskContext,
     check_blackout,
     check_caps,
@@ -30,7 +30,7 @@ def test_blackout_blocks_outside_hours():
     # a window on Sunday (weekday 6) — virtually always "outside" for other days
     d = check_blackout(_ctx(trading_windows=[{"days": [6], "from": "00:00", "to": "23:59"}]))
     # could be Sunday in rare CI; assert decision matches planner logic
-    from app.engine.planner import in_trading_hours
+    from app.engines.core.planner import in_trading_hours
     expect = in_trading_hours([{"days": [6], "from": "00:00", "to": "23:59"}])
     assert d.approved == expect
 

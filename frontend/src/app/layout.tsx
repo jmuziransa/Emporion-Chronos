@@ -14,10 +14,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Emporion Chronos — Cross-Platform Trade Copier",
+  title: "Emporion Chronos — Trading Platform",
   description:
-    "One trade. Every account. Any platform. Emporion Chronos mirrors trades across MetaTrader 5, TradeLocker and Match-Trader accounts with full risk control, equity protection and analytics.",
-  keywords: ["trade copier", "copy trading", "MT5", "MetaTrader 5", "TradeLocker", "Match-Trader", "risk management"],
+    "One platform for your entire trading operation: cross-broker trade copier, follow-the-leader account groups, rule-driven strategies, smart order routing (TWAP / trailing / TP ladders), market intelligence and 24/7 monitoring — across MetaTrader 5, TradeLocker and Match-Trader accounts.",
+  keywords: ["trade copier", "copy trading", "trading platform", "MT5", "MetaTrader 5", "TradeLocker", "Match-Trader", "trade groups", "strategies", "TWAP", "trailing stop", "risk management"],
   icons: {
     icon: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23f59e0b' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpolyline points='12 6 12 12 16 14'/%3E%3C/svg%3E",
   },

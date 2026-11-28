@@ -49,6 +49,7 @@ export interface Copier {
   master_account_id: string;
   master_label: string;
   master_platform: string;
+  group_id: string | null;
   status: "active" | "paused";
   risk_type: RiskType;
   risk_params: Record<string, number>;
@@ -204,6 +205,170 @@ export interface CopyLink {
   detail: string | null;
   created_at: string;
   updated_at: string;
+}
+
+// ---------------------------------------------------------------- groups
+export interface GroupMember {
+  id: string;
+  label: string;
+  platform: string;
+  status: string;
+  balance: number;
+  equity: number;
+  added_at: string;
+}
+
+export interface Group {
+  id: string;
+  name: string;
+  description: string;
+  leader_account_id: string | null;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  leader: { id: string; label: string; platform: string; status: string; balance: number; equity: number } | null;
+  members: GroupMember[];
+  copier_id: string | null;
+}
+
+export interface GroupSummary {
+  id: string;
+  name: string;
+  description: string;
+  leader_account_id: string | null;
+  leader_label: string | null;
+  status: string;
+  member_count: number;
+  copier_id: string | null;
+  copier_status: string | null;
+}
+
+// ---------------------------------------------------------------- strategies
+export interface Strategy {
+  id: string;
+  name: string;
+  description: string;
+  account_id: string;
+  group_id: string | null;
+  symbols: string[];
+  rules: Record<string, unknown>;
+  risk: Record<string, unknown>;
+  execution: Record<string, unknown>;
+  status: "active" | "paused";
+  last_signal_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StrategySignal {
+  id: number;
+  strategy_id: string;
+  ts: string;
+  symbol: string;
+  side: "buy" | "sell";
+  volume: number;
+  reason: string | null;
+  order_id: string | null;
+  position_id: string | null;
+  status: string;
+  detail: string | null;
+}
+
+// ---------------------------------------------------------------- smart orders
+export interface SmartOrder {
+  id: string;
+  account_id: string;
+  position_id: string | null;
+  kind: "trailing_stop" | "tp_ladder" | "twap";
+  config: Record<string, unknown>;
+  state: Record<string, unknown>;
+  status: "active" | "done" | "canceled" | "failed";
+  created_at: string;
+  updated_at: string;
+}
+
+// ---------------------------------------------------------------- monitoring
+export interface EngineStatus {
+  engine: string;
+  running: boolean;
+  cycles: number;
+  started_at: string | null;
+  last_cycle_at: string | null;
+  last_error: string | null;
+  [k: string]: unknown;
+}
+
+export interface MonitorAccount {
+  id: string;
+  label: string;
+  platform: string;
+  status: string;
+  balance: number;
+  equity: number;
+  open_positions: number;
+  floating_pnl: number;
+  latency_ms: number | null;
+  last_synced_at: string | null;
+}
+
+export interface MonitorCopier {
+  id: string;
+  name: string;
+  status: string;
+  group_id: string | null;
+  master_account_id: string;
+  followers: number;
+  open_links: number;
+  failures_1h: number;
+}
+
+export interface MonitorStrategy {
+  id: string;
+  name: string;
+  status: string;
+  account_id: string;
+  symbols: string[];
+  last_signal_at: string | null;
+  last_signal: { ts: string; symbol: string; side: string; volume: number; status: string } | null;
+}
+
+export interface MonitorAlert {
+  id: number;
+  severity: "info" | "warning" | "critical";
+  source: string;
+  code: string;
+  message: string;
+  created_at: string;
+  resolved_at: string | null;
+}
+
+export interface MonitorOverview {
+  engines: Record<string, EngineStatus>;
+  accounts: MonitorAccount[];
+  copiers: MonitorCopier[];
+  strategies: MonitorStrategy[];
+  smart_orders: Array<{ id: string; kind: string; account_id: string; position_id: string | null; created_at: string }>;
+  alerts_1h: number;
+  generated_at: string;
+}
+
+// ---------------------------------------------------------------- market quotes
+export interface Quote {
+  symbol: string;
+  name: string;
+  price: number;
+  change: number | null;
+  change_pct: number | null;
+}
+
+export interface MarketQuotes {
+  as_of: string;
+  source: string;
+  indices: Quote[];
+  commodities: Quote[];
+  fx: Quote[];
+  crypto: Quote[];
+  fear_greed: { value: number; label: string; source: string } | null;
 }
 
 export const RISK_TYPES: Array<{ value: RiskType; label: string; hint: string }> = [

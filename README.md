@@ -1,45 +1,83 @@
 # Emporion Chronos
 
-**One trade. Every account. Any platform.**
+**One platform for your entire trading operation.**
 
-Emporion Chronos is a self-hostable, cross-platform **trade copier** — recovered from the
-original `trading-bot` project (lost to a disk wipe, rebuilt from the opencode session
-database) and improved with multi-user auth, TradersConnect-parity copier features, and
-MetaTrader 5 integration through [mt5-httpapi](https://codeberg.org/psyb0t/mt5-httpapi).
+Emporion Chronos is a self-hostable trading platform — recovered from the original
+`trading-bot` project (lost to a disk wipe, rebuilt from the opencode session database)
+and expanded far beyond a copier: account groups that follow a leader, rule-driven
+strategies, smart order routing (TWAP / trailing / TP ladders), market intelligence and
+24/7 monitoring, with MetaTrader 5 integration through
+[mt5-httpapi](https://codeberg.org/psyb0t/mt5-httpapi).
 
 ```
 Emporion-Chronos/
-├── backend/    Python FastAPI — API, copy engine, risk pipeline, SQLite DB, broker adapters
-├── frontend/   Next.js 16 dashboard — trading UI, copier management, analyzer, admin
-└── docs/       Recovery notes + architecture
+├── backend/     Python FastAPI — 4 engines (copying · execution · strategies · monitoring),
+│                risk pipeline, SQLite DB, broker adapters, db/ schema + migrations
+├── frontend/    Next.js 16 dashboard — landing page + /dashboard/* sections
+├── monitoring/  worldmonitor (vendored as-is) — global intelligence dashboard + market data
+└── docs/        Recovery notes + architecture
 ```
 
-## Features
+## The platform
 
-### Copier (TradersConnect parity)
-| Feature | Where |
-|---|---|
-| Master → follower real-time mirroring | `backend/app/engine/service.py` |
-| 5 risk types: Fixed Lot · Lot Multiplier · Balance Multiplier · Fixed Balance Multiplier · Fixed % Risk | `backend/app/engine/sizing.py` |
-| Equity Protection (24/7 floor + max daily loss, auto close-all & pause) | `engine/service.py::_run_equity_guards` |
-| Auto symbol mapping + manual map (EURUSD.a → EURUSD) | `engine/planner.py::map_symbol` |
-| Trade filters (include/exclude symbols, UTC trading hours) | `engine/planner.py` |
-| Copy SL/TP, pending orders, strict close, copy expiry | copier config |
-| Reverse mode (copy buy as sell) | copier config |
-| Copy existing trades (one-shot "catch up") | `POST /copiers/{id}/copy-existing` |
-| Copier logs — every copy/skip/failure with reasons | `copier_logs` table + UI |
-| 5-layer risk pipeline: kill switch → blackout → caps → daily loss → equity floor | `backend/app/engine/risk.py` |
-| Analyzer: ROI, win rate, drawdown, profit factor per account + portfolio | `backend/app/services/analytics.py` |
-| Market tools: sentiments (live positions), calendar, news (seed data) | `backend/app/services/market.py` |
-| Global kill switch (admin) | `POST /admin/kill-switch` |
+| Section | Route | What it does |
+|---|---|---|
+| Landing | `/` | Explains the whole platform; CTA → dashboard |
+| Overview | `/dashboard` | Portfolio equity, P/L, equity curve, copier status, event feed |
+| Accounts | `/dashboard/accounts` | Connect MT5 / TradeLocker / Match-Trader / paper accounts |
+| Copier | `/dashboard/copier` | TradersConnect-parity copiers (incl. auto-synced group copiers) |
+| Groups | `/dashboard/groups` | Follow-the-leader account groups |
+| Strategies | `/dashboard/strategies` | Rule-driven strategies hooked to a main account |
+| Trade | `/dashboard/trade` | Manual terminal + smart execution (TWAP, trailing, ladders, partial close) |
+| Analyzer | `/dashboard/analyzer` | ROI, win rate, drawdown, profit factor per account + portfolio |
+| Market | `/dashboard/market` | Live quotes (worldmonitor-backed), sentiments, calendar, news |
+| Monitoring | `/dashboard/monitoring` | Engine health, account latency, alerts + worldmonitor embed |
+| Admin | `/dashboard/admin` | Users, kill switch, ops |
 
-### Platform
-- **Multi-user from day one**: JWT auth + refresh rotation, RBAC (`user` / `lead_trader` / `admin`), row-level isolation (foreign accounts are 404, not 403), API-key tier for ops.
-- **Encrypted broker credentials**: Fernet at rest, never returned by the API (masked login only).
-- **Idempotent orders**: `client_order_id` makes every order safe to retry — same semantics as mt5-httpapi.
-- **Live events**: WebSocket (`/events/ws`) + polling feed (`/events/recent`), per-user rooms.
-- **Broker adapters**: Paper (built-in deterministic simulator) · MetaTrader 5 (mt5-httpapi) · TradeLocker · Match-Trader.
-- **DB**: SQLite (WAL) with a thin DAL — Postgres-swappable later.
+### Follow the leader (the core flow)
+
+```
+strategies ──signal──▶ execution ──fills──▶ LEADER account
+                          │ TWAP · trailing · TP ladder
+                          ▼
+copying (group copier, master = leader) ──▶ every member account
+                          │ open · modify · partial-close · close
+                          ▼
+monitoring ──alerts──▶ dashboard + REST API
+```
+
+- A **group** bundles accounts and picks a **leader**. Setting a leader auto-creates the
+  group's copier (`copiers.group_id`), so any position opened on the leader — manually,
+  by a strategy hooked to it, or by a TWAP schedule — is executed on every member.
+- **Partial closes propagate**: the leader closes half, every follower closes its
+  proportional half. SL/TP changes propagate too.
+- Every engine and capability is reachable via REST (`/api/...`) — any service can drive
+  the same flow.
+
+### Engines (`backend/app/engines/` — one folder per engine)
+
+| Engine | Folder | Responsibility |
+|---|---|---|
+| Copying | `engines/copying/` | Master→follower replication, sizing, equity guards, partial-close propagation |
+| Execution | `engines/execution/` | Smart order routing: TWAP slicing, trailing stops, TP ladders |
+| Strategies | `engines/strategies/` | Rule evaluation (MA cross, RSI, breakout, schedules) → signals on the hooked account |
+| Monitoring | `engines/monitoring/` | Account health/latency, copier errors, engine liveness, alerts |
+| Risk | `engines/risk/` | 5-layer order pipeline: kill switch → blackout → caps → daily loss → equity floor |
+| Core | `engines/core/` | Shared models (ExecutionIntent, Signal) + planner primitives |
+
+### Copier features (TradersConnect parity)
+
+5 risk types (Fixed Lot · Lot Multiplier · Balance Multiplier · Fixed Balance Multiplier ·
+Fixed % Risk), auto + manual symbol mapping, symbol filters, UTC trading hours,
+copy SL/TP, reverse mode, strict close, copy expiry, copy existing trades, per-copier
+equity protection, live copier logs, global kill switch.
+
+### Smart order routing
+
+- **TWAP** — slice large orders across a time window (each slice idempotent)
+- **Trailing stop** — activates after N pips, trails at a distance, moves in steps
+- **Take-profit ladder** — staged partial closes at ascending profit rungs
+- **Partial close** — anywhere, any time; leader partials fan out to followers
 
 ## Quick start
 
@@ -47,140 +85,69 @@ Emporion-Chronos/
 
 ```bash
 cd backend
-python3 -m venv .venv && . .venv/bin/activate   # Windows: .venv\Scripts\activate
+python3 -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
+./run.sh                                         # http://localhost:8000 (docs at /docs)
 ```
 
-- API docs: http://localhost:8000/docs (OpenAPI)
-- On first start with `EMPORION_SEED_DEMO=1` (default) a demo environment is seeded:
-  - user `demo@emporion.local` / `demo1234` (admin)
-  - 3 paper accounts (Master $10k, Follower A $5k, Follower B $20k)
-  - an active 1:1 copier with equity protection + trade history
+Fresh databases seed a demo environment (`demo@emporion.local` / `demo1234`):
+a leader account, followers, a follow-the-leader group and a starter strategy.
 
-### 2. Frontend (Node 20+ / bun)
+### 2. Frontend (Node 20+)
 
 ```bash
 cd frontend
-bun install        # or: npm install
-cp .env.example .env
-bun run dev        # or: npm run dev  → http://localhost:3000
+npm install
+npm run dev          # http://localhost:3000 → landing page → /dashboard
 ```
 
-Open http://localhost:3000 → **Explore the live demo** → the dashboard is fully wired
-to the backend (orders, copying, analytics, events — all real API data).
-
-### 3. Tests
+### 3. World Monitor (optional but recommended)
 
 ```bash
-cd backend
-python -m pytest tests/ -q        # 97 tests: auth, isolation, copiers, sizing,
-                                  # risk pipeline, engine cycles, MT5 adapter
-                                  # (unit + live fake mt5-httpapi server), analytics, WS
+# docker (port 3080, requires 4 generated secrets — see monitoring/README.md)
+docker compose --profile monitor up -d --build
+# or native dev (zero keys needed)
+cd monitoring/worldmonitor && npm install && npm run dev
 ```
 
-## MetaTrader 5 via mt5-httpapi
+Then set `EMPORION_MONITOR_API_URL` (backend) and `NEXT_PUBLIC_MONITOR_EMBED_URL`
+(frontend) to point at it. Without it, the Market section falls back to keyless
+public sources automatically.
 
-Emporion Chronos talks to MetaTrader 5 through
-[mt5-httpapi](https://codeberg.org/psyb0t/mt5-httpapi) (also mirrored on GitHub:
-`psyb0t/mt5-httpapi`) — real MT5 in a Windows VM behind nginx, exposed as REST:
+### Docker (all core services)
 
-```
-http://<host>:8888/<broker>/<account>/...
-```
-
-**Setup**
-1. Stand up mt5-httpapi per its README (Docker + KVM; ~20 GB disk, config.yaml with your
-   broker login/server/password and an `api_token`).
-2. In Emporion Chronos → **Accounts → Bind Account → MetaTrader 5**, enter:
-   - Base URL (e.g. `http://your-vm:8888`)
-   - Broker key + Account key exactly as in mt5-httpapi `config.yaml`
-   - The API token
-3. Sync the account; the copier engine treats MT5 like any other platform.
-
-**Hardening applied in the adapter** (`backend/app/brokers/mt5.py`)
-- Safe retries on 503/504 (MT5 busy / wedged calls)
-- Retcode handling: 201/DONE fills, 10008 pending, everything else surfaces the broker comment
-- `client_order_id` sanitized to the 1–31 char `[A-Za-z0-9._:-]` rule → duplicate sends can
-  never double-fill
-- Non-JSON error bodies (Flask/nginx HTML) wrapped cleanly instead of crashing parsers
-- `DONE_PARTIAL` (10010) on close treated as success so callers re-read state instead of
-  double-closing
-
-## Architecture
-
-```
-                       ┌────────────────────────────┐
-  Browser ──httpOnly──▶│  Next.js frontend (3000)   │
-                       │  route handlers proxy      │
-                       └────────────┬───────────────┘
-                                    │ REST + WS (server-side, Bearer JWT)
-                                    ▼
-                       ┌────────────────────────────┐
-                       │  FastAPI backend (8000)    │
-                       │  auth · accounts · copiers │
-                       │  orders · analytics · WS   │
-                       ├────────────────────────────┤
-                       │  CopyEngine (async loop)   │
-                       │  planner → risk → executor │
-                       │  reconciler · equity guard │
-                       ├────────────────────────────┤
-                       │  Broker adapters           │
-                       │  paper · mt5 · tradelocker │
-                       │  matchtrader               │
-                       └────────────┬───────────────┘
-                                    ▼
-                            SQLite (WAL) + EventBus
+```bash
+docker compose up --build            # backend :8000 + frontend :3000
 ```
 
-- The **engine owns every broker connection** (one adapter per account — the original
-  trading-bot invariant). The API is a thin translator; it never touches broker clients.
-- The browser **never sees a JWT**: tokens live in httpOnly cookies set by Next.js route
-  handlers; all FastAPI calls are proxied server-side.
-- Loop protection: copier legs are tagged `EC-…` in the order comment and are never
-  re-broadcast, so chained copiers cannot feedback-loop.
+## Database
 
-## Configuration
+The database code lives in [`backend/db/`](backend/db/) (committed to git):
+`schema.sql` (canonical schema), `migrations/` (forward migrations applied
+automatically), and a README. The runtime `emporion.db` binary stays out of
+git; recreate it any time from the schema.
 
-Backend: `backend/.env` (see `backend/.env.example`) — `EMPORION_` prefix:
-`DB_PATH`, `SEED_DEMO`, `JWT_SECRET`, `ENCRYPTION_KEY`, `ENGINE_INTERVAL_SEC`,
-`MT5_BASE_URL`, …
+## API
 
-Frontend: `frontend/.env` — `BACKEND_URL` (default `http://localhost:8000`).
-
-## Repository layout
+FastAPI + OpenAPI docs at `http://localhost:8000/docs`. Highlights:
 
 ```
-backend/
-  app/
-    api/          FastAPI routers (auth, accounts, copiers, trading, analytics, market, events, admin)
-    brokers/      Adapter ABC + paper / mt5 (mt5-httpapi) / tradelocker / matchtrader clients
-    engine/       CopyEngine, planner, sizing (5 risk types), risk pipeline
-    services/     accounts, copiers, trading, analytics, market
-    database.py   SQLite WAL schema + DAL
-    security.py   PBKDF2, JWT, Fernet vault, API keys, WS tickets
-    events.py     EventBus + per-user WebSocket rooms
-    seed.py       demo environment bootstrap
-  tests/          97 pytest tests incl. live fake mt5-httpapi server integration
-frontend/
-  src/app/                    single-page app (landing → auth → dashboard)
-  src/app/api/                httpOnly-cookie auth handlers + generic proxy
-  src/components/emporion/    views: Overview, Accounts, Copiers, Trade, Analyzer, Market, Admin
-  src/lib/                    typed API client, store, types
-docs/
-  RECOVERY-NOTES.md           how this repo was recovered from opencode.db
+POST /api/trading/intents        smart-routed order (TWAP / trailing / ladder)
+POST /api/smart-orders/twap      TWAP schedule
+POST /api/smart-orders           attach trailing stop / TP ladder to a position
+GET  /api/groups · POST /api/groups/{id}/leader      follow-the-leader groups
+GET  /api/strategies · POST /api/strategies/{id}/start
+GET  /api/monitoring/overview · /api/monitoring/alerts
+GET  /api/market/quotes          worldmonitor-backed quotes + fear & greed
+WS   /events/ws                  live event stream (per-user rooms)
 ```
 
-## Roadmap
+## Broker adapters
 
-- [ ] Postgres storage option (DAL is thin by design)
-- [ ] OpenAPI-generated TypeScript client (contract is frozen in `/openapi.json`)
-- [ ] Telegram/email alert routing for equity-guard + kill-switch events
-- [ ] cTrader / DXtrade adapters (same BrokerAdapter interface)
-- [ ] Pending-order lifecycle copying on paper + MT5 (engine currently mirrors market positions)
+Paper (built-in deterministic simulator) · MetaTrader 5 (mt5-httpapi bridge) ·
+TradeLocker · Match-Trader. Credentials are Fernet-encrypted at rest and never
+returned by the API.
 
-## Disclaimer
+## License
 
-Trading involves substantial risk of loss. Paper accounts are simulated; MT5 / TradeLocker /
-Match-Trader adapters trade **real money** when connected to live accounts. Test with demo
-accounts first. This software is provided as-is, without warranty of any kind.
+See [LICENSE](LICENSE).

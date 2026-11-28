@@ -12,7 +12,7 @@ from datetime import datetime, timezone
 from ..brokers import context_for
 from ..brokers.base import BrokerError
 from ..database import Database, new_id, now
-from ..engine.risk import RiskContext, run_pipeline
+from ..engines.risk import RiskContext, run_pipeline
 from ..events import EventBus
 
 

@@ -16,7 +16,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { ArrowDownUp, Pencil, Send, X } from "lucide-react";
+import { ArrowDownUp, Pencil, Send, Split, X, TrendingUp, Layers } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 import {
   Dialog,
   DialogContent,
@@ -43,6 +44,13 @@ export function TradeView() {
   const [modifyPos, setModifyPos] = useState<Position | null>(null);
   const [modSl, setModSl] = useState("");
   const [modTp, setModTp] = useState("");
+  const [useTwap, setUseTwap] = useState(false);
+  const [twapSlices, setTwapSlices] = useState("4");
+  const [twapWindow, setTwapWindow] = useState("60");
+  const [attachTrailing, setAttachTrailing] = useState(false);
+  const [attachLadder, setAttachLadder] = useState(false);
+  const [partialPos, setPartialPos] = useState<Position | null>(null);
+  const [partialVol, setPartialVol] = useState("");
 
   const load = async () => {
     const [ac, ps, od] = await Promise.all([
@@ -73,29 +81,49 @@ export function TradeView() {
     }
     setBusy(true);
     const coid = `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
-    const res = await api.post<{ order?: Order; risk_blocked?: boolean; risk?: { detail: string }; duplicate?: boolean; detail?: string }>(
-      "orders",
-      {
-        account_id: accountId,
-        symbol,
-        side,
-        order_type: orderType,
-        volume: parseFloat(volume) || 0.1,
-        price: orderType === "market" ? null : parseFloat(price) || null,
-        sl: sl ? parseFloat(sl) : null,
-        tp: tp ? parseFloat(tp) : null,
-        client_order_id: coid,
-      }
+    const body: Record<string, unknown> = {
+      account_id: accountId,
+      symbol,
+      side,
+      order_type: orderType,
+      volume: parseFloat(volume) || 0.1,
+      price: orderType === "market" ? null : parseFloat(price) || null,
+      sl: sl ? parseFloat(sl) : null,
+      tp: tp ? parseFloat(tp) : null,
+      client_order_id: coid,
+      execution: useTwap
+        ? { mode: "twap", slices: parseInt(twapSlices) || 4, window_sec: parseFloat(twapWindow) || 60 }
+        : {},
+      trailing: attachTrailing ? { trail_start_pips: 15, distance_pips: 10, step_pips: 2 } : {},
+      tp_ladder: attachLadder
+        ? [
+            { tp_pips: 20, close_pct: 40 },
+            { tp_pips: 40, close_pct: 30 },
+            { tp_pips: 60, close_pct: 30 },
+          ]
+        : [],
+    };
+    const res = await api.post<{ order?: Order; risk_blocked?: boolean; risk?: { detail: string }; duplicate?: boolean; detail?: string; smart_order_id?: string; twap?: boolean }>(
+      "trading/intents",
+      body
     );
     setBusy(false);
     if (res.ok) {
-      const d = res.data as { risk_blocked?: boolean; risk?: { detail: string }; order?: Order; duplicate?: boolean };
+      const d = res.data as { risk_blocked?: boolean; risk?: { detail: string }; order?: Order; duplicate?: boolean; twap?: boolean; smart_order_id?: string };
       if (d.risk_blocked) {
         toast.error(`Blocked by risk engine — ${d.risk?.detail || "risk limits"}`);
+      } else if (d.twap) {
+        toast.success(`TWAP schedule created — ${twapSlices} slices over ${twapWindow}s`);
       } else if (d.duplicate) {
         toast.info("Duplicate order — already placed (idempotency)");
       } else {
-        toast.success(`${side.toUpperCase()} ${volume} ${symbol} submitted`);
+        const extras = [
+          attachTrailing ? "trailing" : null,
+          attachLadder ? "TP ladder" : null,
+        ].filter(Boolean);
+        toast.success(
+          `${side.toUpperCase()} ${volume} ${symbol} submitted${extras.length ? ` (+${extras.join(" + ")})` : ""}`
+        );
       }
       load();
     } else {
@@ -107,17 +135,50 @@ export function TradeView() {
   const closePos = async (p: Position, partial?: boolean) => {
     let vol: number | undefined;
     if (partial) {
-      const input = prompt(`Close volume (position has ${p.volume}):`, String(p.volume / 2));
-      if (input === null) return;
-      vol = parseFloat(input) || undefined;
+      setPartialPos(p);
+      setPartialVol(String(p.volume / 2));
+      return;
     }
-    const res = await api.post(`positions/${p.id}/close`, vol ? { volume: vol } : {});
+    const res = await api.post(`positions/${p.id}/close`, {});
     if (res.ok) {
       toast.success("Position closed");
       load();
     } else {
       const detail = (res.data as { detail?: string })?.detail;
       toast.error(typeof detail === "string" ? detail : "Close failed");
+    }
+  };
+
+  const savePartial = async () => {
+    if (!partialPos) return;
+    const vol = parseFloat(partialVol);
+    if (!vol || vol <= 0 || vol >= partialPos.volume) {
+      toast.error(`Volume must be between 0 and ${partialPos.volume}`);
+      return;
+    }
+    const res = await api.post(`positions/${partialPos.id}/close`, { volume: vol });
+    if (res.ok) {
+      toast.success(`Partially closed ${vol} of ${partialPos.volume} lots`);
+      setPartialPos(null);
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Partial close failed");
+    }
+  };
+
+  const attachSmart = async (p: Position, kind: "trailing_stop" | "tp_ladder") => {
+    const config =
+      kind === "trailing_stop"
+        ? { trail_start_pips: 15, distance_pips: 10, step_pips: 2 }
+        : [{ tp_pips: 20, close_pct: 50 }, { tp_pips: 40, close_pct: 50 }];
+    const res = await api.post("smart-orders", { position_id: p.id, kind, config });
+    if (res.ok) {
+      toast.success(kind === "trailing_stop" ? "Trailing stop attached" : "TP ladder attached");
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Attach failed");
     }
   };
 
@@ -252,6 +313,35 @@ export function TradeView() {
                 <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="optional" />
               </div>
             </div>
+            <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/40 p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                <Split className="h-3.5 w-3.5" /> Smart execution
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-300">TWAP — slice entry ({twapSlices} × over {twapWindow}s)</span>
+                <Switch checked={useTwap} onCheckedChange={setUseTwap} />
+              </div>
+              {useTwap && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="space-y-1">
+                    <Label className="text-xs text-zinc-500">Slices</Label>
+                    <Input className="h-8 border-zinc-800 bg-zinc-900" type="number" value={twapSlices} onChange={(e) => setTwapSlices(e.target.value)} />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-xs text-zinc-500">Window (s)</Label>
+                    <Input className="h-8 border-zinc-800 bg-zinc-900" type="number" value={twapWindow} onChange={(e) => setTwapWindow(e.target.value)} />
+                  </div>
+                </div>
+              )}
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-300">Trailing stop (15p / 10p / 2p)</span>
+                <Switch checked={attachTrailing} onCheckedChange={setAttachTrailing} />
+              </div>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-zinc-300">TP ladder (20 / 40 / 60 pips)</span>
+                <Switch checked={attachLadder} onCheckedChange={setAttachLadder} />
+              </div>
+            </div>
             <Button onClick={place} disabled={busy} className="w-full bg-amber-500 font-semibold text-zinc-950 hover:bg-amber-400">
               <Send className="mr-1 h-4 w-4" /> {busy ? "Sending…" : `Send ${side.toUpperCase()} ${symbol}`}
             </Button>
@@ -313,6 +403,14 @@ export function TradeView() {
                               <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Modify SL/TP"
                                 onClick={() => { setModifyPos(p); setModSl(String(p.sl ?? "")); setModTp(String(p.tp ?? "")); }}>
                                 <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Attach trailing stop"
+                                onClick={() => attachSmart(p, "trailing_stop")}>
+                                <TrendingUp className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Attach TP ladder (partial closes)"
+                                onClick={() => attachSmart(p, "tp_ladder")}>
+                                <Layers className="h-3.5 w-3.5" />
                               </Button>
                               <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Partial close"
                                 onClick={() => closePos(p, true)}>
@@ -405,6 +503,52 @@ export function TradeView() {
           <DialogFooter>
             <Button variant="outline" className="border-zinc-800" onClick={() => setModifyPos(null)}>Cancel</Button>
             <Button onClick={saveModify} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!partialPos} onOpenChange={(o) => !o && setPartialPos(null)}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-zinc-100">
+              Partial close — {partialPos?.symbol} ({partialPos?.volume} lots)
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label className="text-zinc-300">Volume to close (lots)</Label>
+              <Input
+                className="border-zinc-800 bg-zinc-900"
+                type="number"
+                step="0.01"
+                value={partialVol}
+                onChange={(e) => setPartialVol(e.target.value)}
+              />
+            </div>
+            {partialPos && (
+              <div className="flex gap-2">
+                {[0.25, 0.5, 0.75].map((f) => (
+                  <Button
+                    key={f}
+                    size="sm"
+                    variant="outline"
+                    className="flex-1 border-zinc-800 text-xs"
+                    onClick={() => setPartialVol(String(Math.round(partialPos.volume * f * 100) / 100))}
+                  >
+                    {f * 100}%
+                  </Button>
+                ))}
+              </div>
+            )}
+            <p className="text-xs text-zinc-500">
+              Partial closes on a leader account propagate proportionally to all followers.
+            </p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="border-zinc-800" onClick={() => setPartialPos(null)}>Cancel</Button>
+            <Button onClick={savePartial} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+              Close partial
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>

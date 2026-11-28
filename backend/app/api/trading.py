@@ -1,14 +1,17 @@
 """Trading router — orders + positions (manual trading + copier legs)."""
 from __future__ import annotations
 
+import time
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException
 
 from ..database import Database
-from ..deps import get_bus, get_brokers, get_current_user, get_db
+from ..deps import get_bus, get_brokers, get_current_user, get_db, get_engines
+from ..engines import EngineHub
+from ..engines.core.models import ExecutionIntent
 from ..events import EventBus
-from ..schemas import CloseIn, ModifyIn, OrderIn
+from ..schemas import CloseIn, ModifyIn, OrderIn, OrderIntentIn
 from ..services import trading
 
 router = APIRouter(tags=["trading"])
@@ -43,6 +46,30 @@ async def place_order(body: OrderIn,
                 "risk_blocked": True, "risk": result["risk"]}
     status_code = 200 if result.get("duplicate") else 201
     return {**result, "_status": status_code}
+
+
+@router.post("/trading/intents", status_code=201)
+async def place_intent(body: OrderIntentIn,
+                       user: Annotated[dict, Depends(get_current_user)],
+                       engines: Annotated[EngineHub, Depends(get_engines)]):
+    """Smart-routed order: TWAP mode, trailing stop and TP ladder attachments."""
+    intent = ExecutionIntent(
+        user_id=user["id"], account_id=body.account_id,
+        symbol=body.symbol.upper(), side=body.side.lower(), volume=body.volume,
+        order_type=body.order_type, price=body.price, sl=body.sl, tp=body.tp,
+        deviation=body.deviation, comment=body.comment,
+        client_order_id=body.client_order_id or f"ec-ui-{int(time.time() * 1000)}",
+        source="manual", execution=body.execution, trailing=body.trailing,
+        tp_ladder=body.tp_ladder,
+    )
+    try:
+        result = await engines.execution.submit(intent)
+    except trading.TradingError as exc:
+        raise HTTPException(exc.status, str(exc))
+    if result.get("risk_blocked"):
+        return {"order": result["order"], "position": None, "duplicate": False,
+                "risk_blocked": True, "risk": result["risk"]}
+    return result
 
 
 @router.get("/positions")

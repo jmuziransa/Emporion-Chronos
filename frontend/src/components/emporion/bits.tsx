@@ -81,9 +81,19 @@ export function StatusBadge({ status }: { status: string }) {
 }
 
 export function PlatformBadge({ platform }: { platform: string }) {
+  const shown =
+    platform === "paper"
+      ? "paper"
+      : platform === "mt5"
+        ? "MT5"
+        : platform === "tradelocker"
+          ? "TradeLocker"
+          : platform === "matchtrader"
+            ? "Match-Trader"
+            : platform;
   return (
     <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-400">
-      {platform === "paper" ? "paper" : platform}
+      {shown}
     </span>
   );
 }

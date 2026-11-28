@@ -26,6 +26,15 @@ class Settings(BaseSettings):
     # --- engine ---
     engine_interval_sec: float = 2.0
     engine_enabled: bool = True
+    strategy_interval_sec: float = 10.0
+    monitor_interval_sec: float = 15.0
+
+    # --- worldmonitor integration (monitoring section + market data) ---
+    monitor_api_url: str = ""          # e.g. http://localhost:3000 (worldmonitor server)
+    monitor_embed_url: str = ""        # e.g. http://localhost:3000/embed?panel=map&theme=dark
+
+    # --- market quotes ---
+    market_cache_sec: float = 60.0     # server-side quote cache TTL
 
     # --- brokers ---
     mt5_base_url: str = "http://localhost:8888"  # mt5-httpapi nginx endpoint

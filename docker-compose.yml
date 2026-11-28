@@ -1,6 +1,7 @@
-# Emporion Chronos — local orchestration (optional)
-# Start both services with: docker compose up --build
-# (or just run each service natively — see README.md)
+# Emporion Chronos — local orchestration
+# Start the core platform with:   docker compose up --build
+# Start everything incl. monitor: docker compose --profile monitor up --build
+# (or run each service natively — see README.md)
 
 services:
   backend:
@@ -12,6 +13,9 @@ services:
     environment:
       EMPORION_SEED_DEMO: "1"
       EMPORION_DB_PATH: /data/emporion.db
+      # worldmonitor integration (market quotes + monitoring data):
+      # points at the monitor stack below (service name: worldmonitor)
+      EMPORION_MONITOR_API_URL: http://worldmonitor:8080
       # set real secrets in production:
       # EMPORION_JWT_SECRET: change-me
       # EMPORION_ENCRYPTION_KEY: change-me
@@ -26,8 +30,67 @@ services:
       - "3000:3000"
     environment:
       BACKEND_URL: http://backend:8000
+      # iframe source for the dashboard Monitoring section:
+      NEXT_PUBLIC_MONITOR_EMBED_URL: http://localhost:3080
     depends_on:
       - backend
 
+  # ------------------------------------------------------------------
+  # World Monitor — the full global-intelligence dashboard, vendored
+  # as-is under monitoring/worldmonitor (runs on host port 3080).
+  # Requires the four self-generated secrets — see
+  # monitoring/worldmonitor/SELF_HOSTING.md and monitoring/README.md.
+  # ------------------------------------------------------------------
+  worldmonitor:
+    profiles: ["monitor"]
+    build:
+      context: ./monitoring/worldmonitor
+      dockerfile: Dockerfile
+    ports:
+      - "3080:8080"
+    environment:
+      UPSTASH_REDIS_REST_URL: http://redis-rest:80
+      UPSTASH_REDIS_REST_TOKEN: "${REDIS_TOKEN:?REDIS_TOKEN required — openssl rand -hex 32}"
+      WM_SESSION_SECRET: "${WM_SESSION_SECRET:?WM_SESSION_SECRET required — openssl rand -hex 32}"
+      RELAY_SHARED_SECRET: "${RELAY_SHARED_SECRET:?RELAY_SHARED_SECRET required — openssl rand -hex 32}"
+      LOCAL_API_PORT: "46123"
+      LOCAL_API_MODE: "docker"
+      LOCAL_API_CLOUD_FALLBACK: "false"
+      WS_RELAY_URL: http://ais-relay:3004
+    depends_on:
+      - redis-rest
+      - ais-relay
+
+  redis:
+    profiles: ["monitor"]
+    image: redis:7-alpine
+    command: redis-server --appendonly yes --requirepass "${REDIS_PASSWORD:?REDIS_PASSWORD required}"
+    volumes:
+      - monitor-redis:/data
+
+  redis-rest:
+    profiles: ["monitor"]
+    image: hiett/serverless-redis-http:latest
+    environment:
+      SRH_MODE: env
+      SRH_TOKEN: "${REDIS_TOKEN:?REDIS_TOKEN required}"
+      SRH_CONNECTION_STRING: "redis://redis:6379"
+    ports:
+      - "127.0.0.1:8079:80"
+    depends_on:
+      - redis
+
+  ais-relay:
+    profiles: ["monitor"]
+    build:
+      context: ./monitoring/worldmonitor
+      dockerfile: Dockerfile.relay
+    environment:
+      REDIS_URL: "redis://:redis:${REDIS_PASSWORD:-}@redis:6379"
+      RELAY_SHARED_SECRET: "${RELAY_SHARED_SECRET:?RELAY_SHARED_SECRET required}"
+    depends_on:
+      - redis
+
 volumes:
   backend-data:
+  monitor-redis:
