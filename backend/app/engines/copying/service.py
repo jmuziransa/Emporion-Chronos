@@ -16,8 +16,10 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
 from datetime import datetime, timezone
 
+from ..core.pausing import engine_paused
 from ...brokers import context_for
 from ...brokers.paper import contract_size
 from ...database import Database, new_id, now
@@ -27,15 +29,19 @@ from ...services import trading
 from ..core.planner import in_trading_hours, map_symbol, symbol_allowed
 from .sizing import SizingInput, compute_volume
 
+log = logging.getLogger("emporion.copying")
+
 
 class CopyEngine:
     name = "copying"
 
-    def __init__(self, db: Database, bus: EventBus, brokers: dict, settings_obj=None):
+    def __init__(self, db: Database, bus: EventBus, brokers: dict, settings_obj=None,
+                 hub=None):
         self.db = db
         self.bus = bus
         self.brokers = brokers
         self.settings = settings_obj
+        self.hub = hub
         self._task: asyncio.Task | None = None
         self._stop = asyncio.Event()
         self.cycles = 0
@@ -64,7 +70,8 @@ class CopyEngine:
     async def _run(self, interval: float) -> None:
         while not self._stop.is_set():
             try:
-                await self.run_cycle()
+                if not engine_paused(self.db, self.name):
+                    await self.run_cycle()
             except Exception as exc:  # noqa: BLE001 — keep the loop alive
                 self.last_error = f"{type(exc).__name__}: {exc}"
             try:
@@ -285,6 +292,12 @@ class CopyEngine:
             (status, detail, order.get("id"),
              (result.get("position") or {}).get("id"), now(), link_id),
         )
+        # usage metering (plan `copier_trades` counter; never breaks a copy)
+        if status == "confirmed" and self.hub is not None:
+            with contextlib.suppress(Exception):
+                billing = getattr(self.hub, "billing", None)
+                if billing is not None:
+                    billing.record_usage(user_id, "copier_trades", 1)
         copiers_svc.log(db, copier["id"], fid, f"copy_{status}" if status != "confirmed"
                         else "copy_filled",
                         f"{symbol} {side} {sizing.volume} (master {mp.symbol} "
@@ -443,10 +456,22 @@ class CopyEngine:
             for f in followers:
                 try:
                     snap = await self._snapshot(f)
-                except Exception:  # noqa: BLE001
+                except Exception as exc:  # noqa: BLE001
+                    # A follower whose broker errors must not silently lose
+                    # equity protection — record it, then retry next cycle.
+                    log.warning("equity guard: snapshot for account %s failed: %s",
+                                f["id"], exc)
+                    copiers_svc.log(self.db, copier["id"], f["id"], "equity_guard",
+                                    f"snapshot failed: {type(exc).__name__}: {exc}",
+                                    "failed")
+                    self.bus.emit(copier["user_id"], "equity_guard.snapshot_failed", {
+                        "copier_id": copier["id"], "account_id": f["id"],
+                        "error": f"{type(exc).__name__}: {exc}",
+                    })
                     continue
                 equity = snap["equity"]
                 breach = None
+                loss_pct = 0.0
                 if guard.get("min_equity") is not None and equity <= float(guard["min_equity"]):
                     breach = f"equity {equity:.2f} <= floor {guard['min_equity']}"
                 if guard.get("max_daily_loss_pct"):
@@ -466,6 +491,17 @@ class CopyEngine:
                     "copier_id": copier["id"], "account_id": f["id"],
                     "breach": breach, "action": action,
                 })
+                # drawdown_alert notification (best-effort, zeroed beta lands
+                # in the outbox)
+                with contextlib.suppress(Exception):
+                    from ..notifications.service import notify_template
+
+                    await notify_template(self.hub, copier["user_id"], "drawdown_alert", {
+                        "account": f["label"] or f["id"],
+                        "drawdown_pct": round(loss_pct, 2),
+                        "equity": round(float(equity), 2),
+                        "balance": round(float(snap.get("balance") or equity), 2),
+                    })
                 if action in ("close_all", "close_all_and_pause"):
                     positions = self.db.query(
                         "SELECT * FROM positions WHERE account_id=? AND status='open'", (f["id"],)

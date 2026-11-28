@@ -214,24 +214,24 @@ export function TradeView() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-zinc-100">Trade Terminal</h2>
-        <p className="text-sm text-zinc-500">
+        <h2 className="text-lg font-semibold text-foreground">Trade Terminal</h2>
+        <p className="text-sm text-muted-foreground">
           Manual orders with idempotency keys — or let your copiers mirror them everywhere.
         </p>
       </div>
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* order ticket */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-          <h3 className="mb-4 text-sm font-semibold text-zinc-200">Order Ticket</h3>
+        <div className="rounded-xl border border-border bg-card/60 p-5">
+          <h3 className="mb-4 text-sm font-semibold text-foreground/90">Order Ticket</h3>
           <div className="space-y-4">
             <div className="space-y-2">
-              <Label className="text-zinc-300">Account</Label>
+              <Label className="text-foreground/80">Account</Label>
               <Select value={accountId} onValueChange={setAccountId}>
-                <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                <SelectTrigger className="border-border bg-card">
                   <SelectValue placeholder="Choose account…" />
                 </SelectTrigger>
-                <SelectContent className="border-zinc-800 bg-zinc-950">
+                <SelectContent className="border-border bg-background">
                   {accounts.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.label} ({fmtNum(a.equity, 0)})
@@ -242,12 +242,12 @@ export function TradeView() {
               </Select>
             </div>
             <div className="space-y-2">
-              <Label className="text-zinc-300">Symbol</Label>
+              <Label className="text-foreground/80">Symbol</Label>
               <Select value={symbol} onValueChange={setSymbol}>
-                <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                <SelectTrigger className="border-border bg-card">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="border-zinc-800 bg-zinc-950">
+                <SelectContent className="border-border bg-background">
                   {SYMBOLS.map((s) => (
                     <SelectItem key={s} value={s}>
                       {s}
@@ -261,8 +261,8 @@ export function TradeView() {
                 onClick={() => setSide("buy")}
                 className={`rounded-lg border py-2.5 text-sm font-bold uppercase transition ${
                   side === "buy"
-                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
-                    : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:text-zinc-300"
+                    ? "border-emerald-500 bg-up-soft text-up"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground/80"
                 }`}
               >
                 Buy
@@ -271,8 +271,8 @@ export function TradeView() {
                 onClick={() => setSide("sell")}
                 className={`rounded-lg border py-2.5 text-sm font-bold uppercase transition ${
                   side === "sell"
-                    ? "border-red-500 bg-red-500/15 text-red-400"
-                    : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:text-zinc-300"
+                    ? "border-red-500 bg-down-soft text-down"
+                    : "border-border bg-card text-muted-foreground hover:text-foreground/80"
                 }`}
               >
                 Sell
@@ -280,12 +280,12 @@ export function TradeView() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label className="text-zinc-300">Type</Label>
+                <Label className="text-foreground/80">Type</Label>
                 <Select value={orderType} onValueChange={setOrderType}>
-                  <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                  <SelectTrigger className="border-border bg-card">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     <SelectItem value="market">Market</SelectItem>
                     <SelectItem value="limit">Limit</SelectItem>
                     <SelectItem value="stop">Stop</SelectItem>
@@ -293,56 +293,56 @@ export function TradeView() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label className="text-zinc-300">Volume (lots)</Label>
-                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.01" value={volume} onChange={(e) => setVolume(e.target.value)} />
+                <Label className="text-foreground/80">Volume (lots)</Label>
+                <Input className="border-border bg-card" type="number" step="0.01" value={volume} onChange={(e) => setVolume(e.target.value)} />
               </div>
             </div>
             {orderType !== "market" && (
               <div className="space-y-2">
-                <Label className="text-zinc-300">Price</Label>
-                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
+                <Label className="text-foreground/80">Price</Label>
+                <Input className="border-border bg-card" type="number" step="0.00001" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
               </div>
             )}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label className="text-zinc-300">Stop-Loss</Label>
-                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="optional" />
+                <Label className="text-foreground/80">Stop-Loss</Label>
+                <Input className="border-border bg-card" type="number" step="0.00001" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="optional" />
               </div>
               <div className="space-y-2">
-                <Label className="text-zinc-300">Take-Profit</Label>
-                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="optional" />
+                <Label className="text-foreground/80">Take-Profit</Label>
+                <Input className="border-border bg-card" type="number" step="0.00001" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="optional" />
               </div>
             </div>
-            <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/40 p-3">
-              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="space-y-3 rounded-lg border border-border bg-card/40 p-3">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <Split className="h-3.5 w-3.5" /> Smart execution
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-zinc-300">TWAP — slice entry ({twapSlices} × over {twapWindow}s)</span>
+                <span className="text-foreground/80">TWAP — slice entry ({twapSlices} × over {twapWindow}s)</span>
                 <Switch checked={useTwap} onCheckedChange={setUseTwap} />
               </div>
               {useTwap && (
                 <div className="grid grid-cols-2 gap-2">
                   <div className="space-y-1">
-                    <Label className="text-xs text-zinc-500">Slices</Label>
-                    <Input className="h-8 border-zinc-800 bg-zinc-900" type="number" value={twapSlices} onChange={(e) => setTwapSlices(e.target.value)} />
+                    <Label className="text-xs text-muted-foreground">Slices</Label>
+                    <Input className="h-8 border-border bg-card" type="number" value={twapSlices} onChange={(e) => setTwapSlices(e.target.value)} />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-xs text-zinc-500">Window (s)</Label>
-                    <Input className="h-8 border-zinc-800 bg-zinc-900" type="number" value={twapWindow} onChange={(e) => setTwapWindow(e.target.value)} />
+                    <Label className="text-xs text-muted-foreground">Window (s)</Label>
+                    <Input className="h-8 border-border bg-card" type="number" value={twapWindow} onChange={(e) => setTwapWindow(e.target.value)} />
                   </div>
                 </div>
               )}
               <div className="flex items-center justify-between text-sm">
-                <span className="text-zinc-300">Trailing stop (15p / 10p / 2p)</span>
+                <span className="text-foreground/80">Trailing stop (15p / 10p / 2p)</span>
                 <Switch checked={attachTrailing} onCheckedChange={setAttachTrailing} />
               </div>
               <div className="flex items-center justify-between text-sm">
-                <span className="text-zinc-300">TP ladder (20 / 40 / 60 pips)</span>
+                <span className="text-foreground/80">TP ladder (20 / 40 / 60 pips)</span>
                 <Switch checked={attachLadder} onCheckedChange={setAttachLadder} />
               </div>
             </div>
-            <Button onClick={place} disabled={busy} className="w-full bg-amber-500 font-semibold text-zinc-950 hover:bg-amber-400">
+            <Button onClick={place} disabled={busy} className="w-full bg-amber-500 font-semibold text-zinc-950 hover:bg-primary">
               <Send className="mr-1 h-4 w-4" /> {busy ? "Sending…" : `Send ${side.toUpperCase()} ${symbol}`}
             </Button>
           </div>
@@ -351,29 +351,29 @@ export function TradeView() {
         {/* positions + orders */}
         <div className="space-y-6 lg:col-span-2">
           <Tabs defaultValue="positions">
-            <TabsList className="bg-zinc-900">
-              <TabsTrigger value="positions" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">
+            <TabsList className="bg-card">
+              <TabsTrigger value="positions" className="data-[state=active]:bg-warn-soft data-[state=active]:text-warn">
                 Open Positions ({positions?.length ?? 0})
               </TabsTrigger>
-              <TabsTrigger value="orders" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">
+              <TabsTrigger value="orders" className="data-[state=active]:bg-warn-soft data-[state=active]:text-warn">
                 Order History
               </TabsTrigger>
             </TabsList>
 
             <TabsContent value="positions" className="mt-3">
-              <div className="overflow-hidden rounded-xl border border-zinc-800">
+              <div className="overflow-hidden rounded-xl border border-border">
                 {positions === null ? (
-                  <div className="bg-zinc-900/60 p-4">
+                  <div className="bg-card/60 p-4">
                     <SkeletonRows rows={3} />
                   </div>
                 ) : positions.length === 0 ? (
-                  <div className="bg-zinc-900/60 p-4">
+                  <div className="bg-card/60 p-4">
                     <EmptyState title="No open positions" hint="Use the ticket or let a copier trade for you" />
                   </div>
                 ) : (
-                  <table className="w-full bg-zinc-900/60 text-sm">
+                  <table className="w-full bg-card/60 text-sm">
                     <thead>
-                      <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+                      <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                         <th className="px-3 py-2.5">Symbol</th>
                         <th className="px-3 py-2.5">Side</th>
                         <th className="px-3 py-2.5">Volume</th>
@@ -383,12 +383,12 @@ export function TradeView() {
                         <th className="px-3 py-2.5 text-right">Actions</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/60">
+                    <tbody className="divide-y divide-border/60">
                       {positions.map((p) => (
-                        <tr key={p.id} className="text-zinc-300">
+                        <tr key={p.id} className="text-foreground/80">
                           <td className="px-3 py-2.5">
-                            <div className="font-medium text-zinc-100">{p.symbol}</div>
-                            <div className="text-[10px] text-zinc-500">{accLabel(p.account_id)}{p.source === "copier" && " · copied"}</div>
+                            <div className="font-medium text-foreground">{p.symbol}</div>
+                            <div className="text-[10px] text-muted-foreground">{accLabel(p.account_id)}{p.source === "copier" && " · copied"}</div>
                           </td>
                           <td className="px-3 py-2.5"><SideTag side={p.side} /></td>
                           <td className="px-3 py-2.5 font-mono">{fmtNum(p.volume)}</td>
@@ -400,27 +400,27 @@ export function TradeView() {
                           <td className="px-3 py-2.5 text-right"><ProfitCell value={p.profit} /></td>
                           <td className="px-3 py-2.5">
                             <div className="flex justify-end gap-1">
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Modify SL/TP"
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-warn" title="Modify SL/TP"
                                 onClick={() => { setModifyPos(p); setModSl(String(p.sl ?? "")); setModTp(String(p.tp ?? "")); }}>
                                 <Pencil className="h-3.5 w-3.5" />
                               </Button>
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Attach trailing stop"
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-warn" title="Attach trailing stop"
                                 onClick={() => attachSmart(p, "trailing_stop")}>
                                 <TrendingUp className="h-3.5 w-3.5" />
                               </Button>
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Attach TP ladder (partial closes)"
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-warn" title="Attach TP ladder (partial closes)"
                                 onClick={() => attachSmart(p, "tp_ladder")}>
                                 <Layers className="h-3.5 w-3.5" />
                               </Button>
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Partial close"
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-warn" title="Partial close"
                                 onClick={() => closePos(p, true)}>
                                 <span className="text-xs font-bold">½</span>
                               </Button>
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-red-400" title="Close"
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-down" title="Close"
                                 onClick={() => closePos(p)}>
                                 <X className="h-3.5 w-3.5" />
                               </Button>
-                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Reverse"
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-muted-foreground hover:text-warn" title="Reverse"
                                 onClick={() => reversePos(p)}>
                                 <ArrowDownUp className="h-3.5 w-3.5" />
                               </Button>
@@ -435,19 +435,19 @@ export function TradeView() {
             </TabsContent>
 
             <TabsContent value="orders" className="mt-3">
-              <div className="max-h-96 overflow-y-auto rounded-xl border border-zinc-800">
+              <div className="max-h-96 overflow-y-auto rounded-xl border border-border">
                 {orders === null ? (
-                  <div className="bg-zinc-900/60 p-4">
+                  <div className="bg-card/60 p-4">
                     <SkeletonRows rows={4} />
                   </div>
                 ) : orders.length === 0 ? (
-                  <div className="bg-zinc-900/60 p-4">
+                  <div className="bg-card/60 p-4">
                     <EmptyState title="No orders yet" />
                   </div>
                 ) : (
-                  <table className="w-full bg-zinc-900/60 text-sm">
-                    <thead className="sticky top-0 bg-zinc-900">
-                      <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+                  <table className="w-full bg-card/60 text-sm">
+                    <thead className="sticky top-0 bg-card">
+                      <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                         <th className="px-3 py-2.5">Time</th>
                         <th className="px-3 py-2.5">Symbol</th>
                         <th className="px-3 py-2.5">Side</th>
@@ -456,22 +456,22 @@ export function TradeView() {
                         <th className="px-3 py-2.5">Source</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-zinc-800/60">
+                    <tbody className="divide-y divide-border/60">
                       {orders.map((o) => (
-                        <tr key={o.id} className="text-zinc-300">
-                          <td className="px-3 py-2 font-mono text-xs text-zinc-500">
+                        <tr key={o.id} className="text-foreground/80">
+                          <td className="px-3 py-2 font-mono text-xs text-muted-foreground">
                             {new Date(o.created_at).toLocaleTimeString()}
                           </td>
-                          <td className="px-3 py-2 font-medium text-zinc-100">{o.symbol}</td>
+                          <td className="px-3 py-2 font-medium text-foreground">{o.symbol}</td>
                           <td className="px-3 py-2"><SideTag side={o.side} /></td>
                           <td className="px-3 py-2 font-mono">{fmtNum(o.volume)}</td>
                           <td className="px-3 py-2">
                             <div className="flex items-center gap-1">
                               <StatusBadge status={o.status} />
-                              {o.reason && <span className="max-w-40 truncate text-[10px] text-zinc-500" title={o.reason}>{o.reason}</span>}
+                              {o.reason && <span className="max-w-40 truncate text-[10px] text-muted-foreground" title={o.reason}>{o.reason}</span>}
                             </div>
                           </td>
-                          <td className="px-3 py-2 text-xs text-zinc-500">{o.source}</td>
+                          <td className="px-3 py-2 text-xs text-muted-foreground">{o.source}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -484,41 +484,41 @@ export function TradeView() {
       </div>
 
       <Dialog open={!!modifyPos} onOpenChange={(o) => !o && setModifyPos(null)}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 sm:max-w-sm">
+        <DialogContent className="border-border bg-background sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-zinc-100">
+            <DialogTitle className="text-foreground">
               Modify {modifyPos?.symbol} — SL / TP
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-2">
-              <Label className="text-zinc-300">Stop-Loss</Label>
-              <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={modSl} onChange={(e) => setModSl(e.target.value)} />
+              <Label className="text-foreground/80">Stop-Loss</Label>
+              <Input className="border-border bg-card" type="number" step="0.00001" value={modSl} onChange={(e) => setModSl(e.target.value)} />
             </div>
             <div className="space-y-2">
-              <Label className="text-zinc-300">Take-Profit</Label>
-              <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={modTp} onChange={(e) => setModTp(e.target.value)} />
+              <Label className="text-foreground/80">Take-Profit</Label>
+              <Input className="border-border bg-card" type="number" step="0.00001" value={modTp} onChange={(e) => setModTp(e.target.value)} />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" className="border-zinc-800" onClick={() => setModifyPos(null)}>Cancel</Button>
-            <Button onClick={saveModify} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">Save</Button>
+            <Button variant="outline" className="border-border" onClick={() => setModifyPos(null)}>Cancel</Button>
+            <Button onClick={saveModify} className="bg-amber-500 text-zinc-950 hover:bg-primary">Save</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       <Dialog open={!!partialPos} onOpenChange={(o) => !o && setPartialPos(null)}>
-        <DialogContent className="border-zinc-800 bg-zinc-950 sm:max-w-sm">
+        <DialogContent className="border-border bg-background sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-zinc-100">
+            <DialogTitle className="text-foreground">
               Partial close — {partialPos?.symbol} ({partialPos?.volume} lots)
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
             <div className="space-y-2">
-              <Label className="text-zinc-300">Volume to close (lots)</Label>
+              <Label className="text-foreground/80">Volume to close (lots)</Label>
               <Input
-                className="border-zinc-800 bg-zinc-900"
+                className="border-border bg-card"
                 type="number"
                 step="0.01"
                 value={partialVol}
@@ -532,7 +532,7 @@ export function TradeView() {
                     key={f}
                     size="sm"
                     variant="outline"
-                    className="flex-1 border-zinc-800 text-xs"
+                    className="flex-1 border-border text-xs"
                     onClick={() => setPartialVol(String(Math.round(partialPos.volume * f * 100) / 100))}
                   >
                     {f * 100}%
@@ -540,13 +540,13 @@ export function TradeView() {
                 ))}
               </div>
             )}
-            <p className="text-xs text-zinc-500">
+            <p className="text-xs text-muted-foreground">
               Partial closes on a leader account propagate proportionally to all followers.
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" className="border-zinc-800" onClick={() => setPartialPos(null)}>Cancel</Button>
-            <Button onClick={savePartial} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button variant="outline" className="border-border" onClick={() => setPartialPos(null)}>Cancel</Button>
+            <Button onClick={savePartial} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               Close partial
             </Button>
           </DialogFooter>

@@ -96,19 +96,33 @@ export function platformLabel(p: string | null | undefined): string {
 export function Toolbar({
   title,
   subtitle,
+  kicker,
   children,
 }: {
   title: string;
   subtitle?: string;
+  kicker?: string;
   children?: React.ReactNode;
 }) {
+  /* v3.1 PageHeader-grade page anatomy: kicker + title + rule, exact type
+     scale, actions optically aligned to the title baseline. */
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3">
-      <div>
-        <h2 className="text-lg font-semibold text-zinc-100">{title}</h2>
-        {subtitle && <p className="text-sm text-zinc-500">{subtitle}</p>}
+    <div className="mb-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          {kicker && <p className="stat-label mb-1.5 text-warn">{kicker}</p>}
+          <h2 className="text-xl font-semibold leading-tight tracking-tight text-foreground">
+            {title}
+          </h2>
+          {subtitle && (
+            <p className="mt-1.5 max-w-2xl text-sm leading-5 text-muted-foreground">
+              {subtitle}
+            </p>
+          )}
+        </div>
+        {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
       </div>
-      {children && <div className="flex items-center gap-2">{children}</div>}
+      <div className="mt-4 rule-top" />
     </div>
   );
 }
@@ -125,14 +139,14 @@ export function ListRow({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="flex items-start justify-between gap-4 border-b border-zinc-800/60 py-2.5 last:border-0">
-      <div className="flex items-center gap-2 text-sm text-zinc-400">
-        {icon && <span className="text-zinc-500">{icon}</span>}
+    <div className="flex items-start justify-between gap-4 border-b border-border py-2.5 last:border-0">
+      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        {icon && <span className="text-muted-foreground">{icon}</span>}
         {label}
       </div>
       <div className="text-right">
-        <div className="text-sm font-medium text-zinc-200">{value}</div>
-        {sub && <div className="text-xs text-zinc-500">{sub}</div>}
+        <div className="text-sm font-medium text-foreground/90">{value}</div>
+        {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
       </div>
     </div>
   );
@@ -141,7 +155,7 @@ export function ListRow({
 /** Amber "beta" pill for the $0 / simulated era of the platform. */
 export function BetaBadge({ children = "Beta" }: { children?: React.ReactNode }) {
   return (
-    <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+    <span className="inline-flex items-center rounded-md border border-warn/30 bg-warn-soft px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-warn">
       {children}
     </span>
   );
@@ -154,7 +168,7 @@ export function SimBadge({
   children?: React.ReactNode;
 }) {
   return (
-    <span className="inline-flex items-center rounded-md border border-zinc-700 bg-zinc-800/60 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-zinc-400">
+    <span className="inline-flex items-center rounded-md border border-input bg-accent/60 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
       {children}
     </span>
   );
@@ -171,7 +185,7 @@ export function MonoChip({
   return (
     <span
       className={cn(
-        "inline-flex items-center rounded-md border border-zinc-700 bg-zinc-900 px-2 py-0.5 font-mono text-xs text-zinc-300",
+        "inline-flex items-center rounded-md border border-input bg-card px-2 py-0.5 font-mono text-xs text-foreground/80",
         className
       )}
     >
@@ -218,10 +232,10 @@ export function DataChart({
                 </linearGradient>
               ))}
           </defs>
-          <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-          <XAxis dataKey={xKey} stroke="#52525b" fontSize={10} tickLine={false} minTickGap={28} />
+          <CartesianGrid stroke="#2d2921" strokeDasharray="3 3" />
+          <XAxis dataKey={xKey} stroke="#867d68" fontSize={10} tickLine={false} minTickGap={28} />
           <YAxis
-            stroke="#52525b"
+            stroke="#867d68"
             fontSize={10}
             tickLine={false}
             width={64}
@@ -230,8 +244,8 @@ export function DataChart({
           />
           <Tooltip
             contentStyle={{
-              background: "#18181b",
-              border: "1px solid #3f3f46",
+              background: "#221f19",
+              border: "1px solid #443d2e",
               borderRadius: 8,
               fontSize: 12,
             }}
@@ -287,7 +301,7 @@ export function Heatmap({ keys, matrix }: { keys: string[]; matrix: number[][] }
             {keys.map((k) => (
               <th
                 key={k}
-                className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wide text-zinc-500"
+                className="px-1 pb-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground"
               >
                 {k}
               </th>
@@ -297,14 +311,14 @@ export function Heatmap({ keys, matrix }: { keys: string[]; matrix: number[][] }
         <tbody>
           {matrix.map((row, i) => (
             <tr key={keys[i] ?? i}>
-              <th className="pr-2 text-right text-[10px] font-medium uppercase tracking-wide text-zinc-500">
+              <th className="pr-2 text-right text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
                 {keys[i] ?? i}
               </th>
               {row.map((v, j) => (
                 <td
                   key={j}
                   title={`${keys[i] ?? i} × ${keys[j] ?? j}: ${fmtNum(Number(v), 2)}`}
-                  className="h-9 w-16 rounded text-center font-mono text-xs tabular-nums text-zinc-100"
+                  className="h-9 w-16 rounded text-center font-mono text-xs tabular-nums text-foreground"
                   style={{ backgroundColor: cellColor(Number(v)) }}
                 >
                   {fmtNum(Number(v), 2)}
@@ -344,7 +358,7 @@ export function Gauge({
   const arc = `M ${cx - r} ${cy} A ${r} ${r} 0 0 1 ${cx + r} ${cy}`;
   return (
     <svg viewBox="0 0 200 112" width={size} height={(size * 112) / 200} role="img">
-      <path d={arc} fill="none" stroke="#27272a" strokeWidth={14} strokeLinecap="round" />
+      <path d={arc} fill="none" stroke="#2d2921" strokeWidth={14} strokeLinecap="round" />
       <path
         d={arc}
         fill="none"

@@ -56,8 +56,8 @@ export function AnalyticsView() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-zinc-100">Analyzer</h2>
-        <p className="text-sm text-zinc-500">ROI, win rate, drawdown and P/L across every connected account.</p>
+        <h2 className="text-lg font-semibold text-foreground">Analyzer</h2>
+        <p className="text-sm text-muted-foreground">ROI, win rate, drawdown and P/L across every connected account.</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -68,15 +68,15 @@ export function AnalyticsView() {
       </div>
 
       {merged.length >= 2 ? (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <h3 className="mb-3 text-sm font-semibold text-zinc-200">Equity Curves by Account</h3>
+        <div className="rounded-xl border border-border bg-card/60 p-4">
+          <h3 className="mb-3 text-sm font-semibold text-foreground/90">Equity Curves by Account</h3>
           <div className="h-72">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={merged}>
-                <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-                <XAxis dataKey="t" stroke="#52525b" fontSize={10} tickLine={false} />
-                <YAxis stroke="#52525b" fontSize={10} tickLine={false} domain={["auto", "auto"]} width={60} />
-                <Tooltip contentStyle={{ background: "#18181b", border: "1px solid #3f3f46", borderRadius: 8, fontSize: 12 }} />
+                <CartesianGrid stroke="#2d2921" strokeDasharray="3 3" />
+                <XAxis dataKey="t" stroke="#867d68" fontSize={10} tickLine={false} />
+                <YAxis stroke="#867d68" fontSize={10} tickLine={false} domain={["auto", "auto"]} width={60} />
+                <Tooltip contentStyle={{ background: "#221f19", border: "1px solid #443d2e", borderRadius: 8, fontSize: 12 }} />
                 <Legend wrapperStyle={{ fontSize: 11 }} />
                 {Object.keys(merged[0])
                   .filter((k) => k !== "t")
@@ -91,15 +91,15 @@ export function AnalyticsView() {
         <EmptyState title="Not enough equity history yet" hint="Curves build as the engine cycles and accounts sync" />
       )}
 
-      <div className="overflow-hidden rounded-xl border border-zinc-800">
+      <div className="overflow-hidden rounded-xl border border-border">
         {overview.per_account.length === 0 ? (
-          <div className="bg-zinc-900/60 p-4">
+          <div className="bg-card/60 p-4">
             <EmptyState title="No accounts to analyze" />
           </div>
         ) : (
-          <table className="w-full bg-zinc-900/60 text-sm">
+          <table className="w-full bg-card/60 text-sm">
             <thead>
-              <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                 <th className="px-3 py-2.5">Account</th>
                 <th className="px-3 py-2.5 text-right">Equity</th>
                 <th className="px-3 py-2.5 text-right">Realized</th>
@@ -111,28 +111,28 @@ export function AnalyticsView() {
                 <th className="px-3 py-2.5 text-right">PF</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-zinc-800/60">
+            <tbody className="divide-y divide-border/60">
               {overview.per_account.map((a) => (
-                <tr key={a.account_id} className="text-zinc-300">
+                <tr key={a.account_id} className="text-foreground/80">
                   <td className="px-3 py-2.5">
-                    <div className="font-medium text-zinc-100">{a.label}</div>
-                    <div className="text-[10px] uppercase text-zinc-500">{a.platform}</div>
+                    <div className="font-medium text-foreground">{a.label}</div>
+                    <div className="text-[10px] uppercase text-muted-foreground">{a.platform}</div>
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono">{fmtMoney(a.equity, a.currency)}</td>
                   <td className="px-3 py-2.5 text-right font-mono">
-                    <span className={a.realized_pl >= 0 ? "text-emerald-400" : "text-red-400"}>
+                    <span className={a.realized_pl >= 0 ? "text-up" : "text-down"}>
                       {a.realized_pl >= 0 ? "+" : ""}{a.realized_pl.toFixed(2)}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-right font-mono">
-                    <span className={a.unrealized_pl >= 0 ? "text-emerald-400" : "text-red-400"}>
+                    <span className={a.unrealized_pl >= 0 ? "text-up" : "text-down"}>
                       {a.unrealized_pl >= 0 ? "+" : ""}{a.unrealized_pl.toFixed(2)}
                     </span>
                   </td>
                   <td className="px-3 py-2.5 text-right"><PctBadge value={a.roi_pct} /></td>
                   <td className="px-3 py-2.5 text-right font-mono">{a.win_rate_pct}%</td>
                   <td className="px-3 py-2.5 text-right font-mono">{a.trades}</td>
-                  <td className="px-3 py-2.5 text-right font-mono text-red-400">{a.max_drawdown_pct}%</td>
+                  <td className="px-3 py-2.5 text-right font-mono text-down">{a.max_drawdown_pct}%</td>
                   <td className="px-3 py-2.5 text-right font-mono">{a.profit_factor === Infinity ? "∞" : a.profit_factor}</td>
                 </tr>
               ))}

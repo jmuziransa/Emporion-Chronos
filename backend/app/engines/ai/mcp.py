@@ -8,6 +8,7 @@ No external MCP library is required — tools are plain JSON descriptors and
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import inspect
 import json
@@ -176,7 +177,7 @@ def _read_market(hub, args: dict) -> dict:
     return _ok({"symbol": symbol, "candles": candles})
 
 
-def _run_backtest(hub, args: dict) -> dict:
+async def _run_backtest(hub, args: dict) -> dict:
     bt = getattr(hub, "backtest", None) if hub is not None else None
     if bt is None:
         return _err("backtest engine not available")
@@ -184,7 +185,7 @@ def _run_backtest(hub, args: dict) -> dict:
     run = getattr(bt, "run_backtest", None) or getattr(bt, "run", None)
     if not callable(create) or not callable(run):
         return _err("backtest engine interface not recognized")
-    with contextlib.suppress(Exception):
+    try:
         row = create(
             user_id=str(args.get("user_id") or ""),
             name=str(args.get("name") or "MCP backtest"),
@@ -194,15 +195,14 @@ def _run_backtest(hub, args: dict) -> dict:
         )
         run_id = row.get("id") if isinstance(row, dict) else row
         result = run(run_id)
-        if inspect.isawaitable(result):  # async engines: queue-only dispatch
-            with contextlib.suppress(Exception):
-                result.close()
-            result = {"status": "queued", "run_id": run_id}
-        return _ok({"queued": True, "run_id": run_id, "result": result})
-    return _err("backtest dispatch failed")
+        if inspect.isawaitable(result):  # async engine: run to completion
+            result = await result
+        return _ok({"run_id": run_id, "result": result})
+    except Exception as exc:  # noqa: BLE001 — structured error for the agent
+        return _err(f"backtest dispatch failed: {type(exc).__name__}: {exc}")
 
 
-def _place_paper_order(hub, args: dict) -> dict:
+async def _place_paper_order(hub, args: dict) -> dict:
     if hub is None or getattr(hub, "db", None) is None:
         return _err("hub not available")
     user_id = str(args.get("user_id") or "")
@@ -234,13 +234,14 @@ def _place_paper_order(hub, args: dict) -> dict:
 
     from ...services import trading  # shared service layer (lazy import)
 
-    with contextlib.suppress(Exception):
-        result = trading.place_order(
+    try:
+        result = await trading.place_order(
             hub.db, hub.bus, hub.brokers, user_id, account_id,
-            symbol=symbol, side=side, volume=volume, source="ai")
+            symbol=symbol, side=side, volume=volume, source="ai", hub=hub)
         return _ok({"order": result.get("order"),
                     "position": result.get("position")})
-    return _err("order placement failed")
+    except Exception as exc:  # noqa: BLE001 — structured error for the agent
+        return _err(f"order placement failed: {type(exc).__name__}: {exc}")
 
 
 def _list_strategies(hub, args: dict) -> dict:
@@ -283,7 +284,7 @@ def _get_risk_state(hub, args: dict) -> dict:
     })
 
 
-def _send_alert(hub, args: dict) -> dict:
+async def _send_alert(hub, args: dict) -> dict:
     if hub is None or getattr(hub, "db", None) is None:
         return _err("hub not available")
     subject = str(args.get("subject") or "").strip()
@@ -308,9 +309,8 @@ def _send_alert(hub, args: dict) -> dict:
     if notif is not None and hasattr(notif, "send"):
         with contextlib.suppress(Exception):
             result = notif.send(user_id, subject, body)
-            if inspect.isawaitable(result):  # async sender: drop politely
-                with contextlib.suppress(Exception):
-                    result.close()
+            if inspect.isawaitable(result):  # async sender — await it
+                await result
     return _ok({"alert_id": alert_id, "severity": severity})
 
 
@@ -326,17 +326,39 @@ _HANDLERS = {
 }
 
 
-def invoke(tool: str, args: dict | None = None, hub=None) -> dict:
-    """Dispatch an MCP tool call against the hub (guarded, never raises)."""
+async def invoke_async(tool: str, args: dict | None = None, hub=None) -> dict:
+    """Dispatch an MCP tool call against the hub (guarded, never raises).
+
+    Async-first: handlers that need engine coroutines are awaited here.
+    Use this from async contexts (API endpoints, engines) and :func:`invoke`
+    from synchronous ones (tests, scripts).
+    """
     if not isinstance(args, dict):
         args = {}
     handler = _HANDLERS.get(str(tool or ""))
     if handler is None:
         return _err(f"unknown tool '{tool}' (available: {', '.join(TOOL_NAMES)})")
     try:
-        return handler(hub, args)
+        result = handler(hub, args)
+        if inspect.isawaitable(result):
+            result = await result
+        return result
     except Exception as exc:  # noqa: BLE001 — structured errors for agents
         return _err(f"{type(exc).__name__}: {exc}")
+
+
+def invoke(tool: str, args: dict | None = None, hub=None) -> dict:
+    """Synchronous :func:`invoke_async` bridge (tests + sync callers).
+
+    Must not be called from inside a running event loop — use
+    ``invoke_async`` there instead.
+    """
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return asyncio.run(invoke_async(tool, args, hub))
+    raise RuntimeError(
+        "mcp.invoke() called from a running event loop — await mcp.invoke_async()")
 
 
 def to_json(manifest: list[dict] | None = None) -> str:

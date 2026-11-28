@@ -38,6 +38,7 @@ class RiskContext:
     open_volume_lots: float = 0.0
     # config
     max_lot: Optional[float] = None
+    max_open_volume: Optional[float] = None
     max_daily_loss_pct: Optional[float] = None
     min_equity: Optional[float] = None
     trading_windows: list[dict] = field(default_factory=list)
@@ -64,6 +65,12 @@ def check_blackout(ctx: RiskContext) -> RiskDecision:
 def check_caps(ctx: RiskContext) -> RiskDecision:
     if ctx.max_lot is not None and ctx.volume > ctx.max_lot:
         return RiskDecision(False, "caps", f"volume {ctx.volume} > max_lot {ctx.max_lot}")
+    if (ctx.max_open_volume is not None
+            and round(ctx.open_volume_lots + ctx.volume, 2) > ctx.max_open_volume):
+        return RiskDecision(
+            False, "caps",
+            f"open exposure {round(ctx.open_volume_lots + ctx.volume, 2)} "
+            f"> max_open_volume {ctx.max_open_volume}")
     return RiskDecision(True, "caps")
 
 

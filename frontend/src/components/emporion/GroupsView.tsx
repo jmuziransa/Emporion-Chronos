@@ -131,13 +131,13 @@ export function GroupsView() {
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Account Groups</h2>
-          <p className="text-sm text-zinc-500">
+          <h2 className="text-lg font-semibold text-foreground">Account Groups</h2>
+          <p className="text-sm text-muted-foreground">
             Follow the leader: pick a leader account and every trade it opens — manual,
             strategy or TWAP — executes on all members.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+        <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
           <Plus className="mr-1 h-4 w-4" /> New Group
         </Button>
       </div>
@@ -154,30 +154,30 @@ export function GroupsView() {
           {groups.map((g) => (
             <div
               key={g.id}
-              className="cursor-pointer rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 transition hover:border-amber-500/40"
+              className="cursor-pointer rounded-xl border border-border bg-card/60 p-5 transition hover:border-amber-500/40"
               onClick={() => openDetail(g.id)}
             >
               <div className="mb-2 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-amber-400" />
+                  <Users className="h-4 w-4 text-warn" />
                   <span className="font-semibold">{g.name}</span>
                 </div>
                 <StatusBadge status={g.copier_status || g.status} />
               </div>
-              <p className="mb-3 line-clamp-2 text-xs text-zinc-500">{g.description || "—"}</p>
-              <div className="space-y-1 text-xs text-zinc-400">
+              <p className="mb-3 line-clamp-2 text-xs text-muted-foreground">{g.description || "—"}</p>
+              <div className="space-y-1 text-xs text-muted-foreground">
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500">Leader</span>
+                  <span className="text-muted-foreground">Leader</span>
                   <span className="flex items-center gap-1 font-medium">
-                    <Crown className="h-3 w-3 text-amber-400" /> {g.leader_label || "not set"}
+                    <Crown className="h-3 w-3 text-warn" /> {g.leader_label || "not set"}
                   </span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500">Members</span>
+                  <span className="text-muted-foreground">Members</span>
                   <span className="font-medium">{g.member_count}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-zinc-500">Auto copier</span>
+                  <span className="text-muted-foreground">Auto copier</span>
                   <span className="font-medium">{g.copier_id ? "synced" : "—"}</span>
                 </div>
               </div>
@@ -188,7 +188,7 @@ export function GroupsView() {
 
       {/* create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950">
+        <DialogContent className="border-border bg-background">
           <DialogHeader>
             <DialogTitle>New Account Group</DialogTitle>
           </DialogHeader>
@@ -212,7 +212,7 @@ export function GroupsView() {
                 <SelectTrigger>
                   <SelectValue placeholder="Choose the leader" />
                 </SelectTrigger>
-                <SelectContent className="border-zinc-800 bg-zinc-950">
+                <SelectContent className="border-border bg-background">
                   {accounts.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.label} · {a.platform}
@@ -224,7 +224,7 @@ export function GroupsView() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               Create Group
             </Button>
           </DialogFooter>
@@ -233,28 +233,28 @@ export function GroupsView() {
 
       {/* detail dialog */}
       <Dialog open={!!detail} onOpenChange={(o) => !o && setDetail(null)}>
-        <DialogContent className="max-w-2xl border-zinc-800 bg-zinc-950">
+        <DialogContent className="max-w-2xl border-border bg-background">
           {detail && (
             <>
               <DialogHeader>
                 <DialogTitle className="flex items-center gap-2">
-                  <Users className="h-4 w-4 text-amber-400" /> {detail.name}
+                  <Users className="h-4 w-4 text-warn" /> {detail.name}
                 </DialogTitle>
               </DialogHeader>
-              <p className="text-xs text-zinc-500">{detail.description || "—"}</p>
+              <p className="text-xs text-muted-foreground">{detail.description || "—"}</p>
 
               {detail.leader && (
-                <div className="rounded-lg border border-amber-500/30 bg-amber-500/5 p-3">
+                <div className="rounded-lg border border-warn/30 bg-amber-500/5 p-3">
                   <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-semibold text-amber-300">
+                    <div className="flex items-center gap-2 text-sm font-semibold text-warn">
                       <Crown className="h-4 w-4" /> Leader · {detail.leader.label}
                     </div>
-                    <div className="flex items-center gap-2 text-xs text-zinc-400">
+                    <div className="flex items-center gap-2 text-xs text-muted-foreground">
                       <PlatformBadge platform={detail.leader.platform} />
                       <span>{fmtMoney(detail.leader.equity)}</span>
                     </div>
                   </div>
-                  <p className="mt-1 text-xs text-zinc-500">
+                  <p className="mt-1 text-xs text-muted-foreground">
                     Positions opened on this account are copied to every member below.
                   </p>
                 </div>
@@ -264,7 +264,7 @@ export function GroupsView() {
                 <div className="mb-2 flex items-center justify-between">
                   <h4 className="text-sm font-semibold">Members ({detail.members.length})</h4>
                   <div className="flex gap-2">
-                    <Button size="sm" variant="outline" className="h-8 border-zinc-700" onClick={() => setAddOpen(true)}>
+                    <Button size="sm" variant="outline" className="h-8 border-input" onClick={() => setAddOpen(true)}>
                       <UserPlus className="mr-1 h-3.5 w-3.5" /> Add
                     </Button>
                     <Button
@@ -281,23 +281,23 @@ export function GroupsView() {
                   {detail.members.map((m) => (
                     <div
                       key={m.id}
-                      className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2 text-sm"
+                      className="flex items-center justify-between rounded-lg border border-border bg-card/60 px-3 py-2 text-sm"
                     >
                       <div className="flex items-center gap-2">
                         {m.id === detail.leader_account_id ? (
-                          <Crown className="h-3.5 w-3.5 text-amber-400" />
+                          <Crown className="h-3.5 w-3.5 text-warn" />
                         ) : null}
                         <span>{m.label}</span>
                         <PlatformBadge platform={m.platform} />
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-zinc-400">
+                      <div className="flex items-center gap-2 text-xs text-muted-foreground">
                         <span>{fmtMoney(m.equity)}</span>
                         {m.id !== detail.leader_account_id && (
                           <>
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-7 px-2 text-xs text-amber-300"
+                              className="h-7 px-2 text-xs text-warn"
                               onClick={() => setLeader(m.id)}
                             >
                               Make leader
@@ -305,7 +305,7 @@ export function GroupsView() {
                             <Button
                               size="sm"
                               variant="ghost"
-                              className="h-7 px-2 text-xs text-red-400"
+                              className="h-7 px-2 text-xs text-down"
                               onClick={() => removeMember(m.id)}
                             >
                               Remove
@@ -324,7 +324,7 @@ export function GroupsView() {
 
       {/* add member dialog */}
       <Dialog open={addOpen} onOpenChange={setAddOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950">
+        <DialogContent className="border-border bg-background">
           <DialogHeader>
             <DialogTitle>Add member account</DialogTitle>
           </DialogHeader>
@@ -332,7 +332,7 @@ export function GroupsView() {
             <SelectTrigger>
               <SelectValue placeholder="Choose an account" />
             </SelectTrigger>
-            <SelectContent className="border-zinc-800 bg-zinc-950">
+            <SelectContent className="border-border bg-background">
               {accounts
                 .filter((a) => !detail?.members.some((m) => m.id === a.id))
                 .map((a) => (
@@ -344,7 +344,7 @@ export function GroupsView() {
           </Select>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setAddOpen(false)}>Cancel</Button>
-            <Button onClick={addMember} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={addMember} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               Add member
             </Button>
           </DialogFooter>

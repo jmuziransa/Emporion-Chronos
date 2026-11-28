@@ -75,27 +75,27 @@ function NumField({
 }) {
   return (
     <div className="space-y-1.5">
-      <Label className="text-xs text-zinc-400">{label}</Label>
+      <Label className="text-xs text-muted-foreground">{label}</Label>
       <Input
         type="number"
         min="0"
         step={step}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="border-zinc-800 bg-zinc-950 font-mono text-sm"
+        className="border-border bg-background font-mono text-sm"
       />
-      {hint && <p className="text-[10px] leading-tight text-zinc-600">{hint}</p>}
+      {hint && <p className="text-[10px] leading-tight text-muted-foreground/60">{hint}</p>}
     </div>
   );
 }
 
 function ResultRow({ label, value, tone }: { label: string; value: string; tone?: "up" | "down" }) {
   return (
-    <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5">
-      <span className="text-xs text-zinc-500">{label}</span>
+    <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2.5">
+      <span className="text-xs text-muted-foreground">{label}</span>
       <span
         className={`font-mono text-sm font-semibold tabular-nums ${
-          tone === "up" ? "text-emerald-400" : tone === "down" ? "text-red-400" : "text-zinc-100"
+          tone === "up" ? "text-up" : tone === "down" ? "text-down" : "text-foreground"
         }`}
       >
         {value}
@@ -163,7 +163,7 @@ function KellySizer() {
         <NumField label="Avg win ($)" value={avgWin} onChange={setAvgWin} />
         <NumField label="Avg loss ($)" value={avgLoss} onChange={setAvgLoss} />
         <div className="flex items-end">
-          <p className="text-[10px] leading-tight text-zinc-600">
+          <p className="text-[10px] leading-tight text-muted-foreground/60">
             Kelly sizes aggressively — most desks trade half-Kelly or less.
           </p>
         </div>
@@ -181,7 +181,7 @@ function KellySizer() {
           tone={valid && kelly > 0 ? "up" : undefined}
         />
         {valid && kelly <= 0 && (
-          <p className="text-xs text-red-400/80">
+          <p className="text-xs text-down/80">
             Negative edge — Kelly says don&apos;t trade this system.
           </p>
         )}
@@ -332,7 +332,7 @@ export function RiskView() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {overview === null ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-zinc-900/60" />
+            <div key={i} className="h-24 animate-pulse rounded-xl bg-card/60" />
           ))
         ) : (
           <>
@@ -360,13 +360,13 @@ export function RiskView() {
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* kill switch */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+        <div className="rounded-xl border border-border bg-card/60 p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-              <Power className="h-4 w-4 text-amber-400" /> Kill Switch
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground/90">
+              <Power className="h-4 w-4 text-warn" /> Kill Switch
             </h3>
             {killOn === null ? (
-              <span className="text-xs text-zinc-600">state unknown</span>
+              <span className="text-xs text-muted-foreground/60">state unknown</span>
             ) : killOn ? (
               <StatusBadge status="error" />
             ) : (
@@ -375,22 +375,22 @@ export function RiskView() {
           </div>
           <div
             className={`rounded-lg border p-4 ${
-              killOn ? "border-red-500/40 bg-red-500/5" : "border-zinc-800 bg-zinc-950"
+              killOn ? "border-red-500/40 bg-red-500/5" : "border-border bg-background"
             }`}
           >
             <div className="flex items-center justify-between gap-4">
               <div>
                 <div className="flex items-center gap-2">
                   {killOn ? (
-                    <ShieldAlert className="h-5 w-5 text-red-400" />
+                    <ShieldAlert className="h-5 w-5 text-down" />
                   ) : (
-                    <ShieldCheck className="h-5 w-5 text-emerald-400" />
+                    <ShieldCheck className="h-5 w-5 text-up" />
                   )}
                   <span className={`text-sm font-semibold ${killOn ? "text-red-300" : "text-emerald-300"}`}>
                     {killOn ? "Engaged — all engine trading halted" : "Cleared — trading active"}
                   </span>
                 </div>
-                <p className="mt-1 text-xs text-zinc-500">
+                <p className="mt-1 text-xs text-muted-foreground">
                   Instantly halts every trading engine (copier, strategies, execution).
                 </p>
               </div>
@@ -402,18 +402,18 @@ export function RiskView() {
               />
             </div>
           </div>
-          <p className="mt-3 text-[10px] text-zinc-600">
+          <p className="mt-3 text-[10px] text-muted-foreground/60">
             Route: POST /admin/kill-switch · admin role required
           </p>
         </div>
 
         {/* guardrails */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+        <div className="rounded-xl border border-border bg-card/60 p-5">
           <div className="mb-4 flex items-center justify-between">
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-              <ShieldAlert className="h-4 w-4 text-amber-400" /> AI Guardrails
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground/90">
+              <ShieldAlert className="h-4 w-4 text-warn" /> AI Guardrails
             </h3>
-            {guardMissing && <span className="text-xs text-amber-400/80">AI engine warming up</span>}
+            {guardMissing && <span className="text-xs text-warn/80">AI engine warming up</span>}
           </div>
           {guard === null ? (
             <SkeletonRows rows={4} />
@@ -433,15 +433,15 @@ export function RiskView() {
                 />
               </div>
               <div className="mt-4 space-y-2">
-                <Label className="text-xs text-zinc-400">Symbol whitelist</Label>
-                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-zinc-800 bg-zinc-950 p-2">
+                <Label className="text-xs text-muted-foreground">Symbol whitelist</Label>
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-border bg-background p-2">
                   {guard.symbol_whitelist.length === 0 && (
-                    <span className="px-1 text-xs text-zinc-600">empty — AI may trade any symbol</span>
+                    <span className="px-1 text-xs text-muted-foreground/60">empty — AI may trade any symbol</span>
                   )}
                   {guard.symbol_whitelist.map((s) => (
                     <span
                       key={s}
-                      className="inline-flex items-center gap-1 rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 font-mono text-xs text-amber-300"
+                      className="inline-flex items-center gap-1 rounded-md border border-warn/30 bg-warn-soft px-2 py-0.5 font-mono text-xs text-warn"
                     >
                       {s}
                       <button
@@ -451,7 +451,7 @@ export function RiskView() {
                             symbol_whitelist: guard.symbol_whitelist.filter((x) => x !== s),
                           })
                         }
-                        className="text-amber-400/60 hover:text-amber-300"
+                        className="text-warn/60 hover:text-warn"
                         aria-label={`remove ${s}`}
                       >
                         <X className="h-3 w-3" />
@@ -468,14 +468,14 @@ export function RiskView() {
                       }
                     }}
                     placeholder="add symbol…"
-                    className="min-w-24 flex-1 bg-transparent px-1 font-mono text-xs text-zinc-200 outline-none placeholder:text-zinc-600"
+                    className="min-w-24 flex-1 bg-transparent px-1 font-mono text-xs text-foreground/90 outline-none placeholder:text-muted-foreground/60"
                   />
                 </div>
               </div>
-              <div className="mt-4 flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5">
+              <div className="mt-4 flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2.5">
                 <div>
-                  <div className="text-sm text-zinc-300">Live trading requires approval</div>
-                  <div className="text-xs text-zinc-600">AI proposals for live accounts need a human sign-off</div>
+                  <div className="text-sm text-foreground/80">Live trading requires approval</div>
+                  <div className="text-xs text-muted-foreground/60">AI proposals for live accounts need a human sign-off</div>
                 </div>
                 <Switch
                   checked={guard.live_requires_approval}
@@ -485,7 +485,7 @@ export function RiskView() {
               <Button
                 onClick={saveGuard}
                 disabled={savingGuard}
-                className="mt-4 w-full bg-amber-500 text-zinc-950 hover:bg-amber-400"
+                className="mt-4 w-full bg-amber-500 text-zinc-950 hover:bg-primary"
               >
                 <Save className="mr-2 h-4 w-4" /> {savingGuard ? "Saving…" : "Save guardrails"}
               </Button>
@@ -495,15 +495,15 @@ export function RiskView() {
       </div>
 
       {/* position sizer */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Calculator className="h-4 w-4 text-amber-400" /> Position Sizer
+      <div className="rounded-xl border border-border bg-card/60 p-5">
+        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Calculator className="h-4 w-4 text-warn" /> Position Sizer
         </h3>
-        <p className="mb-4 text-xs text-zinc-500">
+        <p className="mb-4 text-xs text-muted-foreground">
           Pure client-side math — nothing is sent to the server.
         </p>
         <Tabs defaultValue="fixed">
-          <TabsList className="border border-zinc-800 bg-zinc-950">
+          <TabsList className="border border-border bg-background">
             <TabsTrigger value="fixed">Fixed Fractional</TabsTrigger>
             <TabsTrigger value="kelly">Kelly</TabsTrigger>
             <TabsTrigger value="atr">ATR-based</TabsTrigger>
@@ -521,14 +521,14 @@ export function RiskView() {
       </div>
 
       {/* automation rules summary */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+      <div className="rounded-xl border border-border bg-card/60 p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <Timer className="h-4 w-4 text-amber-400" /> Pre-trade Automation Rules
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground/90">
+            <Timer className="h-4 w-4 text-warn" /> Pre-trade Automation Rules
           </h3>
           <Link
             href="/dashboard/automations"
-            className="flex items-center gap-1 text-xs font-medium text-amber-400 hover:text-amber-300"
+            className="flex items-center gap-1 text-xs font-medium text-warn hover:text-warn"
           >
             Manage <ArrowRight className="h-3 w-3" />
           </Link>
@@ -552,13 +552,13 @@ export function RiskView() {
                       {r.trigger?.metric ?? "?"} {r.trigger?.op ?? "?"} {String(r.trigger?.value ?? "?")}
                     </MonoChip>
                     <StatusBadge status={r.enabled ? "active" : "paused"} />
-                    <span className="text-xs text-zinc-600">{r.last_run ? fmtTime(r.last_run) : "never run"}</span>
+                    <span className="text-xs text-muted-foreground/60">{r.last_run ? fmtTime(r.last_run) : "never run"}</span>
                   </span>
                 }
               />
             ))}
             {rules.length > 6 && (
-              <p className="mt-2 text-right text-xs text-zinc-600">+{rules.length - 6} more in Automations</p>
+              <p className="mt-2 text-right text-xs text-muted-foreground/60">+{rules.length - 6} more in Automations</p>
             )}
           </div>
         )}
@@ -566,9 +566,9 @@ export function RiskView() {
 
       {/* kill switch confirm */}
       <AlertDialog open={confirmKill !== null} onOpenChange={(o) => !o && setConfirmKill(null)}>
-        <AlertDialogContent className="border-zinc-800 bg-zinc-950">
+        <AlertDialogContent className="border-border bg-background">
           <AlertDialogHeader>
-            <AlertDialogTitle className={confirmKill === "on" ? "text-red-400" : "text-emerald-400"}>
+            <AlertDialogTitle className={confirmKill === "on" ? "text-down" : "text-up"}>
               {confirmKill === "on" ? "Engage kill switch?" : "Release kill switch?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
@@ -578,7 +578,7 @@ export function RiskView() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="border-zinc-800 bg-zinc-900">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="border-border bg-card">Cancel</AlertDialogCancel>
             <AlertDialogAction
               onClick={doKill}
               className={

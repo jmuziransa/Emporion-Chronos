@@ -45,10 +45,10 @@ ENGINE_SPECS: dict[str, tuple[str, str]] = {
     "billing":      ("app.engines.billing.service", "BillingEngine"),
 }
 
-# engines whose constructor also takes hub= (v3 engines + monitoring)
+# engines whose constructor also takes hub= (v3 engines + monitoring + execution + copying)
 _TAKES_HUB = {
     "monitoring", "data", "lab", "backtest", "quant", "ai", "marketplace",
-    "analytics", "automation", "notifications", "billing",
+    "analytics", "automation", "notifications", "billing", "execution", "copying",
 }
 # engines whose constructor also takes execution=
 _TAKES_EXECUTION = {"strategies", "lab"}

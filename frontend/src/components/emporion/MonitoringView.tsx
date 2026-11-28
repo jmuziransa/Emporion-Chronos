@@ -30,9 +30,9 @@ const ENGINE_ICONS: Record<string, React.ReactNode> = {
 };
 
 const SEVERITY_TONE: Record<string, string> = {
-  critical: "border-red-500/40 bg-red-500/10 text-red-300",
-  warning: "border-amber-500/40 bg-amber-500/10 text-amber-300",
-  info: "border-zinc-700 bg-zinc-800/50 text-zinc-300",
+  critical: "border-red-500/40 bg-down-soft text-red-300",
+  warning: "border-amber-500/40 bg-warn-soft text-warn",
+  info: "border-input bg-accent/50 text-foreground/80",
 };
 
 export function MonitoringView() {
@@ -71,17 +71,17 @@ export function MonitoringView() {
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Monitoring</h2>
-          <p className="text-sm text-zinc-500">
+          <h2 className="text-lg font-semibold text-foreground">Monitoring</h2>
+          <p className="text-sm text-muted-foreground">
             Engine health, account connectivity, alerts — plus the worldmonitor global
             intelligence dashboard.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-500">
+          <span className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground">
             {overview ? `alerts (1h): ${overview.alerts_1h}` : "…"}
           </span>
-          <Button variant="outline" size="sm" className="border-zinc-700" onClick={load}>
+          <Button variant="outline" size="sm" className="border-input" onClick={load}>
             <RefreshCw className="mr-1 h-3.5 w-3.5" /> Refresh
           </Button>
         </div>
@@ -93,10 +93,10 @@ export function MonitoringView() {
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {engines.map(([name, st]) => (
-            <div key={name} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+            <div key={name} className="rounded-xl border border-border bg-card/60 p-4">
               <div className="mb-2 flex items-center justify-between">
-                <div className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-                  <span className="text-amber-400">{ENGINE_ICONS[name] || <Activity className="h-4 w-4" />}</span>
+                <div className="flex items-center gap-2 text-sm font-semibold text-foreground/90">
+                  <span className="text-warn">{ENGINE_ICONS[name] || <Activity className="h-4 w-4" />}</span>
                   {name}
                 </div>
                 <span
@@ -104,29 +104,29 @@ export function MonitoringView() {
                   title={st.running ? "running" : "stopped"}
                 />
               </div>
-              <div className="space-y-1 text-xs text-zinc-500">
+              <div className="space-y-1 text-xs text-muted-foreground">
                 <div className="flex justify-between">
                   <span>cycles</span>
-                  <span className="text-zinc-300">{String(st.cycles ?? 0)}</span>
+                  <span className="text-foreground/80">{String(st.cycles ?? 0)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>last cycle</span>
-                  <span className="text-zinc-300">{st.last_cycle_at ? fmtTime(st.last_cycle_at) : "—"}</span>
+                  <span className="text-foreground/80">{st.last_cycle_at ? fmtTime(st.last_cycle_at) : "—"}</span>
                 </div>
                 {typeof st.active_smart_orders === "number" && (
                   <div className="flex justify-between">
                     <span>active smart orders</span>
-                    <span className="text-zinc-300">{st.active_smart_orders}</span>
+                    <span className="text-foreground/80">{st.active_smart_orders}</span>
                   </div>
                 )}
                 {typeof st.active_strategies === "number" && (
                   <div className="flex justify-between">
                     <span>active strategies</span>
-                    <span className="text-zinc-300">{st.active_strategies}</span>
+                    <span className="text-foreground/80">{st.active_strategies}</span>
                   </div>
                 )}
                 {st.last_error ? (
-                  <div className="truncate text-red-400" title={String(st.last_error)}>
+                  <div className="truncate text-down" title={String(st.last_error)}>
                     {String(st.last_error)}
                   </div>
                 ) : null}
@@ -138,9 +138,9 @@ export function MonitoringView() {
 
       <div className="grid gap-6 xl:grid-cols-2">
         {/* accounts health */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-          <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <Gauge className="h-4 w-4 text-amber-400" /> Account Health
+        <div className="rounded-xl border border-border bg-card/60 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+            <Gauge className="h-4 w-4 text-warn" /> Account Health
           </h3>
           {overview === null ? (
             <SkeletonRows rows={3} />
@@ -151,17 +151,17 @@ export function MonitoringView() {
               {overview.accounts.map((a) => (
                 <div
                   key={a.id}
-                  className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm"
+                  className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm"
                 >
                   <div className="flex items-center gap-2">
                     <PlatformBadge platform={a.platform} />
                     <span>{a.label}</span>
                   </div>
-                  <div className="flex items-center gap-3 text-xs text-zinc-400">
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span>{fmtMoney(a.equity)}</span>
                     <span>{a.open_positions} pos</span>
                     {a.latency_ms != null && (
-                      <span className={a.latency_ms > 1500 ? "text-amber-400" : "text-emerald-400"}>
+                      <span className={a.latency_ms > 1500 ? "text-warn" : "text-up"}>
                         {a.latency_ms}ms
                       </span>
                     )}
@@ -175,16 +175,16 @@ export function MonitoringView() {
           {/* copiers + strategies quick status */}
           {overview && overview.copiers.length > 0 && (
             <div className="mt-4 space-y-2">
-              <h4 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">Copiers</h4>
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Copiers</h4>
               {overview.copiers.map((c) => (
                 <div key={c.id} className="flex items-center justify-between text-xs">
-                  <span className="text-zinc-300">
-                    {c.name} {c.group_id ? <span className="text-amber-400">· group</span> : null}
+                  <span className="text-foreground/80">
+                    {c.name} {c.group_id ? <span className="text-warn">· group</span> : null}
                   </span>
-                  <span className="flex items-center gap-2 text-zinc-500">
+                  <span className="flex items-center gap-2 text-muted-foreground">
                     {c.followers} followers · {c.open_links} open
                     {c.failures_1h > 0 && (
-                      <span className="text-red-400">{c.failures_1h} fails/1h</span>
+                      <span className="text-down">{c.failures_1h} fails/1h</span>
                     )}
                     <StatusBadge status={c.status} />
                   </span>
@@ -195,9 +195,9 @@ export function MonitoringView() {
         </div>
 
         {/* alerts */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-          <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <BellRing className="h-4 w-4 text-amber-400" /> Alerts
+        <div className="rounded-xl border border-border bg-card/60 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+            <BellRing className="h-4 w-4 text-warn" /> Alerts
           </h3>
           {alerts === null ? (
             <SkeletonRows rows={3} />
@@ -232,27 +232,27 @@ export function MonitoringView() {
       </div>
 
       {/* worldmonitor embed */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+      <div className="rounded-xl border border-border bg-card/60 p-5">
         <div className="mb-4 flex items-center justify-between">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <Gauge className="h-4 w-4 text-amber-400" /> World Monitor — global intelligence dashboard
+          <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground/90">
+            <Gauge className="h-4 w-4 text-warn" /> World Monitor — global intelligence dashboard
           </h3>
           <div className="flex items-center gap-2">
             {showMonitor ? (
-              <Button variant="outline" size="sm" className="border-zinc-700" onClick={() => setShowMonitor(false)}>
+              <Button variant="outline" size="sm" className="border-input" onClick={() => setShowMonitor(false)}>
                 Hide
               </Button>
             ) : (
               <Button
                 size="sm"
-                className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+                className="bg-amber-500 text-zinc-950 hover:bg-primary"
                 onClick={() => setShowMonitor(true)}
               >
                 Open Monitor
               </Button>
             )}
             <a href={MONITOR_URL} target="_blank" rel="noreferrer">
-              <Button variant="outline" size="sm" className="border-zinc-700">
+              <Button variant="outline" size="sm" className="border-input">
                 <ExternalLink className="mr-1 h-3.5 w-3.5" /> Full page
               </Button>
             </a>
@@ -262,17 +262,17 @@ export function MonitoringView() {
           <iframe
             src={MONITOR_URL}
             title="worldmonitor"
-            className="h-[70vh] w-full rounded-lg border border-zinc-800 bg-zinc-950"
+            className="h-[70vh] w-full rounded-lg border border-border bg-background"
             allow="fullscreen"
           />
         ) : (
-          <div className="rounded-lg border border-dashed border-zinc-800 bg-zinc-950 p-8 text-center">
-            <p className="text-sm text-zinc-400">
+          <div className="rounded-lg border border-dashed border-border bg-background p-8 text-center">
+            <p className="text-sm text-muted-foreground">
               The worldmonitor dashboard runs on your server (repo vendored under{" "}
-              <code className="rounded bg-zinc-800 px-1 text-xs">monitoring/worldmonitor/</code>)
+              <code className="rounded bg-accent px-1 text-xs">monitoring/worldmonitor/</code>)
               and opens right here — news, conflicts, markets and the live globe.
             </p>
-            <p className="mt-2 text-xs text-zinc-600">
+            <p className="mt-2 text-xs text-muted-foreground/60">
               Its market data also powers the Market section (quotes endpoints).
             </p>
           </div>

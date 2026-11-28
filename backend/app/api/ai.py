@@ -183,10 +183,12 @@ async def mcp_invoke(tool: str, body: ToolInvokeIn,
     ai = engines.ai
     if ai is None:
         return _unavailable()
-    result = await _call(ai, ("invoke_tool", "call_tool", "execute_tool"),
+    result = await _call(ai, ("invoke_tool_async", "invoke_tool",
+                              "call_tool", "execute_tool"),
                    tool, body.args)
     if result is _UNSET:
-        result = await _call(ai, ("invoke_tool", "call_tool", "execute_tool"),
+        result = await _call(ai, ("invoke_tool_async", "invoke_tool",
+                                    "call_tool", "execute_tool"),
                    tool=tool, args=body.args)
     if result is _UNSET:
         return _unavailable()

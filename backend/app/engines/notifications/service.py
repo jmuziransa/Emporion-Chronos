@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import inspect
 from typing import Any
 
 from ...database import Database, new_id, now
@@ -69,6 +70,25 @@ def render_template(kind: str, ctx: dict[str, Any] | None = None) -> tuple[str, 
         return subject_tpl.format_map(safe), body_tpl.format_map(safe)
     except (ValueError, KeyError):  # pragma: no cover — format_map never raises
         return f"Notification: {kind}", str(ctx or {})
+
+
+async def notify_template(hub: Any, user_id: str | None, kind: str,
+                          ctx: dict[str, Any] | None = None) -> bool:
+    """Best-effort template send via ``hub.notifications`` — the producer hook
+    used by trading fills, the equity guard and monitoring (never raises,
+    returns False when the engine is absent so callers can log)."""
+    notif = getattr(hub, "notifications", None) if hub is not None else None
+    if notif is None:
+        return False
+    with contextlib.suppress(Exception):
+        fn = getattr(notif, "send_template", None)
+        if not callable(fn):
+            return False
+        result = fn(user_id, kind, ctx)
+        if inspect.isawaitable(result):
+            await result
+        return True
+    return False
 
 
 class NotificationEngine:

@@ -7,25 +7,25 @@ import { cn } from "@/lib/utils";
 import { ScrollArea } from "@/components/ui/scroll-area";
 
 const TYPE_TONE: Record<string, string> = {
-  "order.submitted": "text-zinc-300",
-  "order.filled": "text-emerald-400",
-  "order.rejected": "text-red-400",
-  "position.opened": "text-emerald-400",
-  "position.closed": "text-zinc-300",
-  "position.modified": "text-zinc-400",
-  "position.reversed": "text-amber-400",
-  "copy.confirmed": "text-emerald-400",
-  "copy.sent": "text-amber-400",
-  "copy.failed": "text-red-400",
-  "copy.skipped": "text-zinc-500",
-  "copy.closed": "text-zinc-300",
-  "equity_guard.triggered": "text-red-400 font-semibold",
-  "engine.kill_switch": "text-red-400 font-semibold",
-  "account.bound": "text-amber-400",
-  "account.synced": "text-zinc-500",
-  "copier.created": "text-amber-400",
-  "copier.active": "text-emerald-400",
-  "copier.paused": "text-amber-400",
+  "order.submitted": "text-foreground/80",
+  "order.filled": "text-up",
+  "order.rejected": "text-down",
+  "position.opened": "text-up",
+  "position.closed": "text-foreground/80",
+  "position.modified": "text-muted-foreground",
+  "position.reversed": "text-warn",
+  "copy.confirmed": "text-up",
+  "copy.sent": "text-warn",
+  "copy.failed": "text-down",
+  "copy.skipped": "text-muted-foreground",
+  "copy.closed": "text-foreground/80",
+  "equity_guard.triggered": "text-down font-semibold",
+  "engine.kill_switch": "text-down font-semibold",
+  "account.bound": "text-warn",
+  "account.synced": "text-muted-foreground",
+  "copier.created": "text-warn",
+  "copier.active": "text-up",
+  "copier.paused": "text-warn",
 };
 
 function describe(evt: { type: string; payload: Record<string, unknown> }): string {
@@ -100,17 +100,17 @@ export function EventFeed({ height = "h-80" }: { height?: string }) {
   }, [user, lastEventId, pushEvents]);
 
   return (
-    <ScrollArea className={cn(height, "rounded-xl border border-zinc-800 bg-zinc-900/60")}>
-      <div className="divide-y divide-zinc-800/60">
+    <ScrollArea className={cn(height, "rounded-xl border border-border bg-card/60")}>
+      <div className="divide-y divide-border/60">
         {events.length === 0 && (
-          <div className="p-6 text-center text-xs text-zinc-500">
+          <div className="p-6 text-center text-xs text-muted-foreground">
             Waiting for live events… (trades, copies, guards)
           </div>
         )}
         {events.map((e) => (
           <div key={e.id} className="flex items-start gap-3 px-4 py-2.5">
-            <span className="mt-0.5 font-mono text-[10px] text-zinc-600">{fmtTime(e.created_at)}</span>
-            <span className={cn("text-xs leading-5", TYPE_TONE[e.type] || "text-zinc-300")}>
+            <span className="mt-0.5 font-mono text-[10px] text-muted-foreground/60">{fmtTime(e.created_at)}</span>
+            <span className={cn("text-xs leading-5", TYPE_TONE[e.type] || "text-foreground/80")}>
               {describe(e)}
             </span>
           </div>

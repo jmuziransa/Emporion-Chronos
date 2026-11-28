@@ -20,6 +20,8 @@ Payment provider integration (placeholder for post-beta): swap
 """
 from __future__ import annotations
 
+import time
+from collections import deque
 from datetime import datetime, timezone
 from typing import Any
 
@@ -246,6 +248,37 @@ class BillingEngine:
                             (total, row["id"]))
         return {"user_id": user_id, "metric": metric, "value": total, "period": period}
 
+    # ------------------------------------------------------------ limits
+    def plan_limits(self, user_id: str) -> dict[str, Any]:
+        """Effective plan limits for a user (active subscription, else free)."""
+        row = self.db.one(
+            "SELECT p.limits AS limits FROM billing_subscriptions s "
+            "JOIN billing_plans p ON p.id = s.plan_id "
+            "WHERE s.user_id=? AND s.status='active' "
+            "ORDER BY s.started_at DESC LIMIT 1", (user_id,))
+        if row:
+            limits = self.db.pj(row["limits"], {}) or {}
+            if limits:
+                return limits
+        return dict(PLAN_SPECS[0]["limits"])
+
+    def check_limit(self, user_id: str, kind: str) -> tuple[bool, str]:
+        """True when one more of ``kind`` (accounts|copiers|strategies) fits
+        the plan; (False, reason) when the cap is already reached."""
+        limits = self.plan_limits(user_id)
+        cap = limits.get(f"max_{kind}")
+        if cap is None:
+            return True, ""
+        table = {"accounts": "broker_accounts", "copiers": "copiers",
+                 "strategies": "strategies"}.get(kind)
+        if table is None:
+            return True, ""
+        n = self.db.one(
+            f"SELECT COUNT(*) AS n FROM {table} WHERE user_id=?", (user_id,))["n"]
+        if int(n) >= int(cap):
+            return False, f"plan limit reached: {kind} {n}/{cap} (upgrade plan)"
+        return True, ""
+
     def usage(self, user_id: str, period: str | None = None) -> dict[str, float]:
         """Usage counters {metric: value} for a period (default: this month)."""
         rows = self.db.query(
@@ -267,3 +300,56 @@ class BillingEngine:
             "invoices": invoices,
             "amount_due": amount_due,  # beta: always 0.0 (all invoices paid @ 0.00)
         }
+
+
+class UsageMeter:
+    """Per-process API-call meter + plan rate limiter (wired in main.py).
+
+    ``allow(user_id, rpm)`` — sliding 60s window over request timestamps;
+    returns False when the plan's requests-per-minute cap is hit.
+
+    ``count(user_id)`` — buffers an api_calls increment, flushed to
+    ``billing_usage`` in batches (20 users or 30s, whichever first) so
+    metering adds one upsert per batch instead of one per request.
+    """
+
+    BATCH_USERS = 20
+    BATCH_SECONDS = 30.0
+
+    def __init__(self, billing: BillingEngine | None):
+        self.billing = billing
+        self._buf: dict[str, int] = {}
+        self._flushed_at = time.monotonic()
+        self._window: dict[str, deque[float]] = {}
+
+    def allow(self, user_id: str, rpm: int | float | None) -> bool:
+        """True when one more request fits the plan's per-minute cap."""
+        if not rpm or int(rpm) <= 0:
+            return True
+        now_t = time.monotonic()
+        win = self._window.setdefault(user_id, deque())
+        while win and now_t - win[0] >= 60.0:
+            win.popleft()
+        if len(win) >= int(rpm):
+            return False
+        win.append(now_t)
+        return True
+
+    def count(self, user_id: str) -> None:
+        """Buffer an api_calls increment (flushed in batches)."""
+        self._buf[user_id] = self._buf.get(user_id, 0) + 1
+        if (len(self._buf) >= self.BATCH_USERS
+                or time.monotonic() - self._flushed_at >= self.BATCH_SECONDS):
+            self.flush()
+
+    def flush(self) -> None:
+        """Persist buffered counters (never raises; resets the buffer)."""
+        buf, self._buf = self._buf, {}
+        self._flushed_at = time.monotonic()
+        if self.billing is None or not buf:
+            return
+        for user_id, n in buf.items():
+            try:
+                self.billing.record_usage(user_id, "api_calls", n)
+            except Exception:  # noqa: BLE001 — metering must never break a request
+                continue

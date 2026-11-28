@@ -50,6 +50,20 @@ def _user_from_api_key(key: str, db: Database) -> sqlite3.Row | None:
     return db.one("SELECT * FROM users WHERE id=?", (row["user_id"],))
 
 
+def resolve_user(request: Request) -> sqlite3.Row | None:
+    """Optional auth resolution for middleware (None when unauthenticated)."""
+    db: Database = request.app.state.db
+    auth = request.headers.get("authorization")
+    if auth and auth.lower().startswith("bearer "):
+        user = _user_from_jwt(auth.split(" ", 1)[1], db)
+        if user:
+            return user
+    api_key = request.headers.get("x-api-key")
+    if api_key:
+        return _user_from_api_key(api_key, db)
+    return None
+
+
 async def get_current_user(
     request: Request,
     authorization: Annotated[str | None, Header()] = None,

@@ -19,6 +19,7 @@ import contextlib
 import logging
 from datetime import datetime, timezone
 
+from ..core.pausing import engine_paused
 from ...database import Database, new_id, now
 from ...events import EventBus
 from . import rules as rules_mod
@@ -73,7 +74,8 @@ class AutomationEngine:
     async def _run(self, interval: float) -> None:
         while not self._stop.is_set():
             try:
-                await self.run_cycle()
+                if not engine_paused(self.db, self.name):
+                    await self.run_cycle()
             except Exception as exc:  # noqa: BLE001 — keep the loop alive
                 self.last_error = f"{type(exc).__name__}: {exc}"
             try:

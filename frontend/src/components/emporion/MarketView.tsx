@@ -17,9 +17,9 @@ import {
 } from "lucide-react";
 
 const IMPACT_TONE: Record<string, string> = {
-  high: "text-red-400 bg-red-500/10 border-red-500/30",
-  medium: "text-amber-400 bg-amber-500/10 border-amber-500/30",
-  low: "text-zinc-400 bg-zinc-500/10 border-zinc-500/30",
+  high: "text-down bg-down-soft border-down/30",
+  medium: "text-warn bg-warn-soft border-warn/30",
+  low: "text-muted-foreground bg-zinc-500/10 border-zinc-500/30",
 };
 
 // ---------------------------------------------------------------- sentiment engine types
@@ -76,11 +76,11 @@ async function getFirstOk<T>(paths: string[]): Promise<{ ok: boolean; data: T | 
 // ---------------------------------------------------------------- fear & greed bands
 
 const ZONES = [
-  { from: 0, to: 24, label: "Extreme Fear", color: "#ef4444", text: "text-red-400" },
+  { from: 0, to: 24, label: "Extreme Fear", color: "#ef4444", text: "text-down" },
   { from: 25, to: 44, label: "Fear", color: "#f97316", text: "text-orange-400" },
-  { from: 45, to: 55, label: "Neutral", color: "#fbbf24", text: "text-amber-400" },
+  { from: 45, to: 55, label: "Neutral", color: "#fbbf24", text: "text-warn" },
   { from: 56, to: 75, label: "Greed", color: "#84cc16", text: "text-lime-500" },
-  { from: 76, to: 100, label: "Extreme Greed", color: "#10b981", text: "text-emerald-400" },
+  { from: 76, to: 100, label: "Extreme Greed", color: "#10b981", text: "text-up" },
 ] as const;
 
 function bandOf(score: number) {
@@ -166,10 +166,10 @@ function SentimentPill({ v }: { v: number }) {
   const positive = v > 0.05;
   const negative = v < -0.05;
   const cls = positive
-    ? "bg-emerald-500/10 text-emerald-400"
+    ? "bg-up-soft text-up"
     : negative
-      ? "bg-red-500/10 text-red-400"
-      : "bg-zinc-500/10 text-zinc-400";
+      ? "bg-down-soft text-down"
+      : "bg-zinc-500/10 text-muted-foreground";
   const mark = positive ? "▲" : negative ? "▼" : "•";
   return (
     <span
@@ -213,12 +213,12 @@ function AssetChips({ assets }: { assets: Array<{ key: string; score: number; la
         return (
           <span
             key={a.key}
-            className="inline-flex items-center gap-2 rounded-full border border-zinc-800 bg-zinc-950 px-3 py-1 text-xs transition hover:border-zinc-700"
+            className="inline-flex items-center gap-2 rounded-full border border-border bg-background px-3 py-1 text-xs transition hover:border-input"
           >
             <span className="h-2 w-2 rounded-full" style={{ backgroundColor: band.color }} aria-hidden="true" />
-            <span className="font-semibold text-zinc-200">{a.key}</span>
-            <span className="font-mono text-zinc-400">{fmtNum(a.score, 0)}</span>
-            <span className="text-zinc-600">{a.label}</span>
+            <span className="font-semibold text-foreground/90">{a.key}</span>
+            <span className="font-mono text-muted-foreground">{fmtNum(a.score, 0)}</span>
+            <span className="text-muted-foreground/60">{a.label}</span>
           </span>
         );
       })}
@@ -233,7 +233,7 @@ function ComponentCards({ components }: { components: Record<string, number> }) 
   if (entries.length === 0) return null;
   return (
     <section aria-label="Fear and Greed index components">
-      <h3 className="mb-3 text-sm font-semibold text-zinc-200">Index Components</h3>
+      <h3 className="mb-3 text-sm font-semibold text-foreground/90">Index Components</h3>
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {entries.map(([key, v]) => {
           const pct = Math.min(100, Math.max(0, to100(v)));
@@ -241,17 +241,17 @@ function ComponentCards({ components }: { components: Record<string, number> }) 
           return (
             <div
               key={key}
-              className="rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2.5 transition hover:border-zinc-700"
+              className="rounded-lg border border-border bg-background px-3 py-2.5 transition hover:border-input"
             >
               <div className="flex items-center justify-between gap-2">
-                <span className="truncate text-xs font-medium text-zinc-300" title={prettifyKey(key)}>
+                <span className="truncate text-xs font-medium text-foreground/80" title={prettifyKey(key)}>
                   {prettifyKey(key)}
                 </span>
                 <span className={`font-mono text-xs font-semibold tabular-nums ${band.text}`}>
                   {fmtNum(pct, 0)}
                 </span>
               </div>
-              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-zinc-800">
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-accent">
                 <div
                   className="h-full rounded-full"
                   style={{ width: `${pct}%`, backgroundColor: band.color }}
@@ -271,16 +271,16 @@ function QuoteRow({ q }: { q: Quote }) {
   const up = (q.change ?? 0) >= 0;
   const digits = q.price >= 1000 ? 2 : q.price >= 10 ? 2 : 4;
   return (
-    <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 transition hover:border-zinc-700">
+    <div className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 transition hover:border-input">
       <div>
-        <div className="text-sm font-medium text-zinc-200">{q.name}</div>
-        <div className="text-[10px] uppercase tracking-wider text-zinc-600">{q.symbol}</div>
+        <div className="text-sm font-medium text-foreground/90">{q.name}</div>
+        <div className="text-[10px] uppercase tracking-wider text-muted-foreground/60">{q.symbol}</div>
       </div>
       <div className="text-right">
-        <div className="font-mono text-sm text-zinc-100">{fmtNum(q.price, digits)}</div>
+        <div className="font-mono text-sm text-foreground">{fmtNum(q.price, digits)}</div>
         {q.change_pct != null && (
           <div
-            className={`flex items-center justify-end gap-1 text-xs ${up ? "text-emerald-400" : "text-red-400"}`}
+            className={`flex items-center justify-end gap-1 text-xs ${up ? "text-up" : "text-down"}`}
           >
             {up ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
             {up ? "+" : ""}
@@ -295,12 +295,12 @@ function QuoteRow({ q }: { q: Quote }) {
 function QuoteGroup({ title, quotes }: { title: string; quotes: Quote[] | undefined }) {
   return (
     <div>
-      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">{title}</h4>
+      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">{title}</h4>
       <div className="space-y-1.5">
         {quotes === undefined ? (
           <SkeletonRows rows={3} />
         ) : quotes.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-zinc-800 px-3 py-4 text-center text-xs text-zinc-600">
+          <div className="rounded-lg border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground/60">
             no data
           </div>
         ) : (
@@ -313,9 +313,9 @@ function QuoteGroup({ title, quotes }: { title: string; quotes: Quote[] | undefi
 
 function TraderSentimentsCard({ sentiments }: { sentiments: Sentiment[] | null }) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-      <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-        <Activity className="h-4 w-4 text-amber-400" aria-hidden="true" /> Trader Sentiments
+    <div className="rounded-xl border border-border bg-card/60 p-5">
+      <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+        <Activity className="h-4 w-4 text-warn" aria-hidden="true" /> Trader Sentiments
       </h3>
       {sentiments === null ? (
         <SkeletonRows rows={4} />
@@ -329,12 +329,12 @@ function TraderSentimentsCard({ sentiments }: { sentiments: Sentiment[] | null }
           {sentiments.map((s) => (
             <div key={s.symbol}>
               <div className="mb-1 flex items-center justify-between text-xs">
-                <span className="font-medium text-zinc-300">{s.symbol}</span>
-                <span className="text-zinc-500">
+                <span className="font-medium text-foreground/80">{s.symbol}</span>
+                <span className="text-muted-foreground">
                   {fmtNum(s.long_pct, 0)}% long · {fmtNum(s.short_pct, 0)}% short
                 </span>
               </div>
-              <div className="flex h-2 overflow-hidden rounded-full bg-zinc-800" aria-hidden="true">
+              <div className="flex h-2 overflow-hidden rounded-full bg-accent" aria-hidden="true">
                 <div className="bg-emerald-500/80" style={{ width: `${s.long_pct}%` }} />
                 <div className="bg-red-500/80" style={{ width: `${s.short_pct}%` }} />
               </div>
@@ -466,27 +466,27 @@ export function MarketView() {
   }, [history]);
 
   const fg = quotes?.fear_greed;
-  const triggerCls = "data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300";
+  const triggerCls = "data-[state=active]:bg-warn-soft data-[state=active]:text-warn";
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Market</h2>
-          <p className="text-sm text-zinc-500">
+          <h2 className="text-lg font-semibold text-foreground">Market</h2>
+          <p className="text-sm text-muted-foreground">
             Live quotes (worldmonitor-backed) · sentiment engine (fear &amp; greed, news tone,
             per-asset scores) · trader sentiments from open positions · economic calendar · news.
           </p>
         </div>
         {quotes && (
-          <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-500">
+          <span className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground">
             source: {quotes.source} · {new Date(quotes.as_of).toLocaleTimeString()}
           </span>
         )}
       </div>
 
       <Tabs defaultValue="markets" className="gap-6">
-        <TabsList className="bg-zinc-900" aria-label="Market view sections">
+        <TabsList className="bg-card" aria-label="Market view sections">
           <TabsTrigger value="markets" className={triggerCls}>
             <LineChart className="h-4 w-4" aria-hidden="true" /> Markets
           </TabsTrigger>
@@ -501,8 +501,8 @@ export function MarketView() {
         {/* ------------------------------------------------ Markets */}
         <TabsContent value="markets" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-4">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-1">
-              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+            <div className="rounded-xl border border-border bg-card/60 p-5 lg:col-span-1">
+              <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 Fear &amp; Greed
               </h3>
               {quotes === null ? (
@@ -512,41 +512,41 @@ export function MarketView() {
                   <div
                     className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full border-8 text-2xl font-bold ${
                       fg.value >= 60
-                        ? "border-emerald-500/40 text-emerald-400"
+                        ? "border-emerald-500/40 text-up"
                         : fg.value >= 40
-                          ? "border-amber-500/40 text-amber-400"
-                          : "border-red-500/40 text-red-400"
+                          ? "border-amber-500/40 text-warn"
+                          : "border-red-500/40 text-down"
                     }`}
                   >
                     {fg.value}
                   </div>
-                  <div className="mt-3 text-sm font-medium text-zinc-200">{fg.label}</div>
-                  <div className="text-xs text-zinc-600">via {fg.source}</div>
+                  <div className="mt-3 text-sm font-medium text-foreground/90">{fg.label}</div>
+                  <div className="text-xs text-muted-foreground/60">via {fg.source}</div>
                 </div>
               ) : (
-                <div className="text-center text-xs text-zinc-600">unavailable</div>
+                <div className="text-center text-xs text-muted-foreground/60">unavailable</div>
               )}
-              <div className="mt-4 space-y-1 border-t border-zinc-800 pt-3 text-xs text-zinc-500">
+              <div className="mt-4 space-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
                 <div className="flex justify-between">
                   <span>Indices</span>
-                  <span className="text-zinc-300">{quotes?.indices.length ?? 0}</span>
+                  <span className="text-foreground/80">{quotes?.indices.length ?? 0}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Commodities</span>
-                  <span className="text-zinc-300">{quotes?.commodities.length ?? 0}</span>
+                  <span className="text-foreground/80">{quotes?.commodities.length ?? 0}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>FX</span>
-                  <span className="text-zinc-300">{quotes?.fx.length ?? 0}</span>
+                  <span className="text-foreground/80">{quotes?.fx.length ?? 0}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Crypto</span>
-                  <span className="text-zinc-300">{quotes?.crypto.length ?? 0}</span>
+                  <span className="text-foreground/80">{quotes?.crypto.length ?? 0}</span>
                 </div>
               </div>
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-3">
+            <div className="rounded-xl border border-border bg-card/60 p-5 lg:col-span-3">
               <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
                 <QuoteGroup title="Indices" quotes={quotes?.indices} />
                 <QuoteGroup title="Commodities" quotes={quotes?.commodities} />
@@ -561,10 +561,10 @@ export function MarketView() {
         <TabsContent value="sentiment" className="space-y-6">
           {sentStatus === "loading" ? (
             <div className="grid gap-6 lg:grid-cols-3">
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+              <div className="rounded-xl border border-border bg-card/60 p-5">
                 <SkeletonRows rows={5} />
               </div>
-              <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-2">
+              <div className="rounded-xl border border-border bg-card/60 p-5 lg:col-span-2">
                 <SkeletonRows rows={5} />
               </div>
             </div>
@@ -577,25 +577,25 @@ export function MarketView() {
             <>
               <div className="grid gap-6 lg:grid-cols-3">
                 {/* gauge */}
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-                  <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
-                    <Gauge className="h-4 w-4 text-amber-400" aria-hidden="true" /> Fear &amp;
+                <div className="rounded-xl border border-border bg-card/60 p-5">
+                  <h3 className="mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <Gauge className="h-4 w-4 text-warn" aria-hidden="true" /> Fear &amp;
                     Greed Index
                   </h3>
                   {hasGauge && fgEngine ? (
                     <div className="flex flex-col items-center">
                       <FearGreedGauge score={fgEngine.score} label={fgEngine.label} />
-                      <div className="mt-2 text-sm font-semibold text-zinc-100">
+                      <div className="mt-2 text-sm font-semibold text-foreground">
                         {fgEngine.label}
                       </div>
                       {fgEngine.source && (
-                        <div className="text-xs text-zinc-600">via {fgEngine.source}</div>
+                        <div className="text-xs text-muted-foreground/60">via {fgEngine.source}</div>
                       )}
                       <div className="mt-4 flex w-full flex-wrap justify-center gap-x-3 gap-y-1.5">
                         {ZONES.map((z) => (
                           <span
                             key={z.label}
-                            className="inline-flex items-center gap-1.5 text-[10px] text-zinc-500"
+                            className="inline-flex items-center gap-1.5 text-[10px] text-muted-foreground"
                           >
                             <span
                               className="h-2 w-2 rounded-full"
@@ -603,7 +603,7 @@ export function MarketView() {
                               aria-hidden="true"
                             />
                             {z.label}{" "}
-                            <span className="text-zinc-600">
+                            <span className="text-muted-foreground/60">
                               {z.from}–{z.to}
                             </span>
                           </span>
@@ -616,13 +616,13 @@ export function MarketView() {
                 </div>
 
                 {/* history sparkline + asset chips */}
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-2">
+                <div className="rounded-xl border border-border bg-card/60 p-5 lg:col-span-2">
                   <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Sentiment History
                     </h3>
                     {historyChart.points.length >= 2 && (
-                      <span className="text-[10px] uppercase tracking-wider text-zinc-600">
+                      <span className="text-[10px] uppercase tracking-wider text-muted-foreground/60">
                         {historyChart.assetLabel ? `${historyChart.assetLabel} · ` : ""}
                         {historyChart.points.length} readings
                       </span>
@@ -638,10 +638,10 @@ export function MarketView() {
                               <stop offset="100%" stopColor="#f59e0b" stopOpacity={0} />
                             </linearGradient>
                           </defs>
-                          <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-                          <XAxis dataKey="t" stroke="#52525b" fontSize={10} tickLine={false} />
+                          <CartesianGrid stroke="#2d2921" strokeDasharray="3 3" />
+                          <XAxis dataKey="t" stroke="#867d68" fontSize={10} tickLine={false} />
                           <YAxis
-                            stroke="#52525b"
+                            stroke="#867d68"
                             fontSize={10}
                             tickLine={false}
                             domain={[0, 100]}
@@ -650,12 +650,12 @@ export function MarketView() {
                           />
                           <Tooltip
                             contentStyle={{
-                              background: "#18181b",
-                              border: "1px solid #3f3f46",
+                              background: "#221f19",
+                              border: "1px solid #443d2e",
                               borderRadius: 8,
                               fontSize: 12,
                             }}
-                            labelStyle={{ color: "#a1a1aa" }}
+                            labelStyle={{ color: "#b3ab99" }}
                           />
                           <Area
                             type="monotone"
@@ -675,8 +675,8 @@ export function MarketView() {
                     />
                   )}
                   {assetChips.length > 0 && (
-                    <div className="mt-4 border-t border-zinc-800 pt-4">
-                      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                    <div className="mt-4 border-t border-border pt-4">
+                      <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         Per-Asset Sentiment
                       </h4>
                       <AssetChips assets={assetChips} />
@@ -689,9 +689,9 @@ export function MarketView() {
 
               <div className="grid gap-6 lg:grid-cols-2">
                 {/* news sentiment */}
-                <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-                  <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-                    <Newspaper className="h-4 w-4 text-amber-400" aria-hidden="true" /> News
+                <div className="rounded-xl border border-border bg-card/60 p-5">
+                  <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+                    <Newspaper className="h-4 w-4 text-warn" aria-hidden="true" /> News
                     Sentiment
                   </h3>
                   {newsSentiment.length === 0 ? (
@@ -704,11 +704,11 @@ export function MarketView() {
                       {newsSentiment.map((n, i) => (
                         <li
                           key={`${i}-${n.title}`}
-                          className="flex items-start justify-between gap-3 rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 transition hover:border-zinc-700"
+                          className="flex items-start justify-between gap-3 rounded-lg border border-border bg-background px-3 py-2 transition hover:border-input"
                         >
                           <div className="min-w-0">
-                            <p className="text-sm leading-snug text-zinc-200">{n.title}</p>
-                            <p className="mt-0.5 text-[11px] text-zinc-600">
+                            <p className="text-sm leading-snug text-foreground/90">{n.title}</p>
+                            <p className="mt-0.5 text-[11px] text-muted-foreground/60">
                               {n.source || "news"}
                               {n.ts ? ` · ${fmtTime(n.ts)}` : ""}
                             </p>
@@ -733,9 +733,9 @@ export function MarketView() {
         {/* ------------------------------------------------ Events */}
         <TabsContent value="events" className="space-y-6">
           <div className="grid gap-6 lg:grid-cols-5">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-2">
-              <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-                <CalendarDays className="h-4 w-4 text-amber-400" aria-hidden="true" /> Economic
+            <div className="rounded-xl border border-border bg-card/60 p-5 lg:col-span-2">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+                <CalendarDays className="h-4 w-4 text-warn" aria-hidden="true" /> Economic
                 Calendar
               </h3>
               {calendar.length === 0 ? (
@@ -745,11 +745,11 @@ export function MarketView() {
                   {calendar.slice(0, 12).map((e, i) => (
                     <div
                       key={i}
-                      className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 text-sm transition hover:border-zinc-700"
+                      className="flex items-center justify-between rounded-lg border border-border bg-background px-3 py-2 text-sm transition hover:border-input"
                     >
                       <div>
-                        <div className="text-zinc-200">{e.event}</div>
-                        <div className="text-xs text-zinc-500">
+                        <div className="text-foreground/90">{e.event}</div>
+                        <div className="text-xs text-muted-foreground">
                           {e.date} {e.time || ""} · {e.currency}
                         </div>
                       </div>
@@ -764,9 +764,9 @@ export function MarketView() {
               )}
             </div>
 
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5 lg:col-span-3">
-              <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-                <Newspaper className="h-4 w-4 text-amber-400" aria-hidden="true" /> News
+            <div className="rounded-xl border border-border bg-card/60 p-5 lg:col-span-3">
+              <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+                <Newspaper className="h-4 w-4 text-warn" aria-hidden="true" /> News
               </h3>
               {news.length === 0 ? (
                 <EmptyState title="No headlines right now" hint="The news feed refreshes automatically" />
@@ -775,16 +775,16 @@ export function MarketView() {
                   {news.slice(0, 12).map((n, i) => (
                     <div
                       key={`${i}-${n.title}`}
-                      className="rounded-lg border border-zinc-800 bg-zinc-950 p-3 transition hover:border-zinc-700"
+                      className="rounded-lg border border-border bg-background p-3 transition hover:border-input"
                     >
                       <div className="mb-1 flex items-center gap-2 text-xs">
-                        <span className="rounded bg-amber-500/10 px-1.5 py-0.5 text-amber-300">
+                        <span className="rounded bg-warn-soft px-1.5 py-0.5 text-warn">
                           {n.tag}
                         </span>
-                        <span className="text-zinc-600">{n.source}</span>
+                        <span className="text-muted-foreground/60">{n.source}</span>
                       </div>
-                      <div className="text-sm font-medium text-zinc-200">{n.title}</div>
-                      <p className="mt-1 line-clamp-2 text-xs text-zinc-500">{n.summary}</p>
+                      <div className="text-sm font-medium text-foreground/90">{n.title}</div>
+                      <p className="mt-1 line-clamp-2 text-xs text-muted-foreground">{n.summary}</p>
                     </div>
                   ))}
                 </div>

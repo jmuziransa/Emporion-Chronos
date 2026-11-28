@@ -28,6 +28,9 @@ class Settings(BaseSettings):
     engine_enabled: bool = True
     strategy_interval_sec: float = 10.0
     monitor_interval_sec: float = 15.0
+    data_interval_sec: float = 60.0
+    automation_interval_sec: float = 30.0
+    lab_interval_sec: float = 30.0
 
     # --- worldmonitor integration (monitoring section + market data) ---
     monitor_api_url: str = ""          # e.g. http://localhost:3000 (worldmonitor server)

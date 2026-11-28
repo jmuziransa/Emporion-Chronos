@@ -92,16 +92,16 @@ class AIEngine:
             }
             run_id = new_id()
             with contextlib.suppress(Exception):
+                await self._llm_enrich(result)  # enrich BEFORE persisting (M4)
+            with contextlib.suppress(Exception):
                 self.db.execute(
                     "INSERT INTO ai_committee_runs(id,user_id,topic,context,"
                     "verdict,rounds,created_at) VALUES(?,?,?,?,?,?,?)",
                     (run_id, user_id or "", result["topic"],
-                     self.db.j(_json_safe(context)), self.db.j(verdict),
+                     self.db.j(_json_safe(context)), self.db.j(result["verdict"]),
                      self.db.j(_json_safe(result["rounds"])), now()))
             self.bus.emit(user_id, "ai.verdict", {
                 "run_id": run_id, "topic": result["topic"], "verdict": verdict})
-            with contextlib.suppress(Exception):
-                await self._llm_enrich(result)
             return result
         except Exception as exc:  # noqa: BLE001 — committee must never raise
             self.last_error = f"{type(exc).__name__}: {exc}"
@@ -238,7 +238,12 @@ class AIEngine:
         return mcp.tools_manifest()
 
     def invoke_tool(self, tool: str, args: dict | None = None) -> dict:
+        """Synchronous dispatch (tests, scripts — see :meth:`invoke_tool_async`)."""
         return mcp.invoke(tool, args or {}, self.hub)
+
+    async def invoke_tool_async(self, tool: str, args: dict | None = None) -> dict:
+        """Async dispatch — the API path so engine coroutines are awaited."""
+        return await mcp.invoke_async(tool, args or {}, self.hub)
 
     def committee_runs(self, user_id: str | None = None, limit: int = 50) -> list[dict]:
         """Persisted committee runs (newest first) for the UI."""

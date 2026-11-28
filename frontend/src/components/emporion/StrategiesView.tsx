@@ -154,13 +154,13 @@ export function StrategiesView() {
     <div className="space-y-6">
       <div className="flex items-start justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Strategies</h2>
-          <p className="text-sm text-zinc-500">
+          <h2 className="text-lg font-semibold text-foreground">Strategies</h2>
+          <p className="text-sm text-muted-foreground">
             Hook a strategy to your main account. If that account leads a group, its trades
             execute for the whole group.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+        <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
           <Plus className="mr-1 h-4 w-4" /> New Strategy
         </Button>
       </div>
@@ -175,16 +175,16 @@ export function StrategiesView() {
       ) : (
         <div className="space-y-3">
           {strategies.map((s) => (
-            <div key={s.id} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <div key={s.id} className="rounded-xl border border-border bg-card/60 p-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
-                  <BrainCircuit className="h-5 w-5 text-amber-400" />
+                  <BrainCircuit className="h-5 w-5 text-warn" />
                   <div>
                     <div className="flex items-center gap-2 font-semibold">
                       {s.name}
                       <StatusBadge status={s.status} />
                     </div>
-                    <div className="text-xs text-zinc-500">
+                    <div className="text-xs text-muted-foreground">
                       {s.description || "—"} · trades {accountLabel(s.account_id)}
                       {groupLabel(s.group_id) ? ` · group ${groupLabel(s.group_id)}` : ""}
                     </div>
@@ -193,29 +193,29 @@ export function StrategiesView() {
                 <div className="flex items-center gap-2">
                   <div className="flex gap-1">
                     {s.symbols.map((sym) => (
-                      <span key={sym} className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs text-zinc-300">
+                      <span key={sym} className="rounded bg-accent px-1.5 py-0.5 text-xs text-foreground/80">
                         {sym}
                       </span>
                     ))}
                   </div>
-                  <Button size="sm" variant="outline" className="h-8 border-zinc-700" onClick={() => openSignals(s)}>
+                  <Button size="sm" variant="outline" className="h-8 border-input" onClick={() => openSignals(s)}>
                     <TrendingUp className="mr-1 h-3.5 w-3.5" /> Signals
                   </Button>
                   <Button
                     size="sm"
                     variant={s.status === "active" ? "destructive" : "default"}
-                    className={s.status === "active" ? "h-8" : "h-8 bg-amber-500 text-zinc-950 hover:bg-amber-400"}
+                    className={s.status === "active" ? "h-8" : "h-8 bg-amber-500 text-zinc-950 hover:bg-primary"}
                     onClick={() => toggle(s)}
                   >
                     {s.status === "active" ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />}
                     {s.status === "active" ? "Stop" : "Start"}
                   </Button>
-                  <Button size="sm" variant="ghost" className="h-8 text-red-400" onClick={() => remove(s)}>
+                  <Button size="sm" variant="ghost" className="h-8 text-down" onClick={() => remove(s)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
               </div>
-              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-zinc-500">
+              <div className="mt-3 flex flex-wrap gap-x-6 gap-y-1 text-xs text-muted-foreground">
                 <span>Last signal: {s.last_signal_at ? fmtTime(s.last_signal_at) : "never"}</span>
                 <span>Entry rule: {String((s.rules as Record<string, Record<string, unknown>>)?.entry?.kind || "—")}</span>
                 <span>Size: {String((s.risk as Record<string, unknown>)?.lot ?? "—")} lots</span>
@@ -228,7 +228,7 @@ export function StrategiesView() {
 
       {/* create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto border-zinc-800 bg-zinc-950">
+        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto border-border bg-background">
           <DialogHeader>
             <DialogTitle>New Strategy</DialogTitle>
           </DialogHeader>
@@ -254,7 +254,7 @@ export function StrategiesView() {
                   <SelectTrigger>
                     <SelectValue placeholder="Main account" />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {accounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
                         {a.label} · {a.platform}
@@ -269,7 +269,7 @@ export function StrategiesView() {
                   <SelectTrigger>
                     <SelectValue placeholder="No group" />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     <SelectItem value="none">No group</SelectItem>
                     {groups.map((g) => (
                       <SelectItem key={g.id} value={g.id}>
@@ -287,7 +287,7 @@ export function StrategiesView() {
                   <SelectTrigger>
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {ENTRY_KINDS.map((k) => (
                       <SelectItem key={k.value} value={k.value}>
                         {k.label}
@@ -323,8 +323,8 @@ export function StrategiesView() {
                 <Input type="number" value={slPips} onChange={(e) => setSlPips(e.target.value)} />
               </div>
             </div>
-            <div className="space-y-2.5 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
-              <Label className="text-xs uppercase tracking-wider text-zinc-500">Smart execution</Label>
+            <div className="space-y-2.5 rounded-lg border border-border bg-card/60 p-3">
+              <Label className="text-xs uppercase tracking-wider text-muted-foreground">Smart execution</Label>
               <div className="flex items-center justify-between text-sm">
                 <span>Trailing stop (15p start / 10p distance)</span>
                 <Switch checked={useTrailing} onCheckedChange={setUseTrailing} />
@@ -341,7 +341,7 @@ export function StrategiesView() {
           </div>
           <DialogFooter>
             <Button variant="ghost" onClick={() => setCreateOpen(false)}>Cancel</Button>
-            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               Create Strategy
             </Button>
           </DialogFooter>
@@ -350,7 +350,7 @@ export function StrategiesView() {
 
       {/* signals dialog */}
       <Dialog open={!!signalsFor} onOpenChange={(o) => !o && setSignalsFor(null)}>
-        <DialogContent className="max-w-2xl border-zinc-800 bg-zinc-950">
+        <DialogContent className="max-w-2xl border-border bg-background">
           <DialogHeader>
             <DialogTitle>Signals — {signalsFor?.name}</DialogTitle>
           </DialogHeader>
@@ -362,7 +362,7 @@ export function StrategiesView() {
             <div className="max-h-80 overflow-y-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-left text-xs text-zinc-500">
+                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="py-2">Time</th>
                     <th>Symbol</th>
                     <th>Side</th>
@@ -373,13 +373,13 @@ export function StrategiesView() {
                 </thead>
                 <tbody>
                   {signals.map((sig) => (
-                    <tr key={sig.id} className="border-b border-zinc-800/50">
-                      <td className="py-2 text-xs text-zinc-400">{fmtTime(sig.ts)}</td>
+                    <tr key={sig.id} className="border-b border-border/50">
+                      <td className="py-2 text-xs text-muted-foreground">{fmtTime(sig.ts)}</td>
                       <td>{sig.symbol}</td>
                       <td><SideTag side={sig.side} /></td>
                       <td>{sig.volume}</td>
                       <td><StatusBadge status={sig.status} /></td>
-                      <td className="max-w-40 truncate text-xs text-zinc-500">{sig.detail || "—"}</td>
+                      <td className="max-w-40 truncate text-xs text-muted-foreground">{sig.detail || "—"}</td>
                     </tr>
                   ))}
                 </tbody>

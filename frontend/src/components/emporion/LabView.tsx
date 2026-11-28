@@ -147,8 +147,8 @@ def on_bar(ctx):
 const KIND_STYLE: Record<string, string> = {
   builder: "bg-sky-500/10 text-sky-400 border-sky-500/30",
   code: "bg-violet-500/10 text-violet-400 border-violet-500/30",
-  webhook: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  external: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
+  webhook: "bg-warn-soft text-warn border-warn/30",
+  external: "bg-zinc-500/10 text-muted-foreground border-zinc-500/30",
 };
 
 function KindBadge({ kind }: { kind: string }) {
@@ -174,7 +174,7 @@ function genSecret(): string {
 
 function CodeBlock({ text }: { text: string }) {
   return (
-    <pre className="max-h-48 overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-[11px] leading-relaxed text-zinc-400">
+    <pre className="max-h-48 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
       {text}
     </pre>
   );
@@ -292,12 +292,12 @@ function BuilderTab({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           Builder + code strategies. Test against live bars before activating.
         </p>
         <Button
           onClick={() => setCreateOpen(true)}
-          className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+          className="bg-amber-500 text-zinc-950 hover:bg-primary"
         >
           <Plus className="mr-1 h-4 w-4" /> New Strategy
         </Button>
@@ -314,18 +314,18 @@ function BuilderTab({
       ) : (
         <div className="space-y-3">
           {strategies.map((s) => (
-            <div key={s.id} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+            <div key={s.id} className="rounded-xl border border-border bg-card/60 p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold text-zinc-100">{s.name}</span>
+                    <span className="font-semibold text-foreground">{s.name}</span>
                     <KindBadge kind={s.kind} />
                     <StatusBadge status={s.status} />
                     {s.kind === "code" && s.language && (
-                      <span className="text-xs text-zinc-600">{s.language}</span>
+                      <span className="text-xs text-muted-foreground/60">{s.language}</span>
                     )}
                   </div>
-                  <div className="mt-1 text-xs text-zinc-500">
+                  <div className="mt-1 text-xs text-muted-foreground">
                     {s.symbol} · {s.timeframe} · created {shortTs(s.created_at)} · last run{" "}
                     {s.last_run_at ? fmtTime(s.last_run_at) : "never"}
                   </div>
@@ -334,7 +334,7 @@ function BuilderTab({
                   <Button
                     size="sm"
                     variant="outline"
-                    className="h-8 border-zinc-700"
+                    className="h-8 border-input"
                     disabled={testingId === s.id}
                     onClick={() => runTest(s)}
                   >
@@ -345,11 +345,11 @@ function BuilderTab({
                     )}
                     Test
                   </Button>
-                  <div className="flex items-center gap-2 rounded-lg border border-zinc-800 bg-zinc-950/60 px-3 py-1.5">
+                  <div className="flex items-center gap-2 rounded-lg border border-border bg-background/60 px-3 py-1.5">
                     {s.status === "active" ? (
-                      <Pause className="h-3.5 w-3.5 text-amber-400" />
+                      <Pause className="h-3.5 w-3.5 text-warn" />
                     ) : (
-                      <Play className="h-3.5 w-3.5 text-zinc-500" />
+                      <Play className="h-3.5 w-3.5 text-muted-foreground" />
                     )}
                     <Switch
                       checked={s.status === "active"}
@@ -366,7 +366,7 @@ function BuilderTab({
 
       {/* create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto border-zinc-800 bg-zinc-950">
+        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto border-border bg-background">
           <DialogHeader>
             <DialogTitle>New Strategy</DialogTitle>
           </DialogHeader>
@@ -386,7 +386,7 @@ function BuilderTab({
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     <SelectItem value="builder">Builder (visual rules)</SelectItem>
                     <SelectItem value="code">Code (Python)</SelectItem>
                     <SelectItem value="webhook">Webhook</SelectItem>
@@ -402,7 +402,7 @@ function BuilderTab({
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {SYMBOLS.map((s) => (
                       <SelectItem key={s} value={s}>
                         {s}
@@ -417,7 +417,7 @@ function BuilderTab({
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {TIMEFRAMES.map((t) => (
                       <SelectItem key={t} value={t}>
                         {t}
@@ -429,8 +429,8 @@ function BuilderTab({
             </div>
 
             {kind === "builder" && (
-              <div className="space-y-3 rounded-lg border border-zinc-800 bg-zinc-900/60 p-3">
-                <Label className="text-xs uppercase tracking-wider text-zinc-500">
+              <div className="space-y-3 rounded-lg border border-border bg-card/60 p-3">
+                <Label className="text-xs uppercase tracking-wider text-muted-foreground">
                   Entry rules (all must match)
                 </Label>
                 {rows.map((r, i) => (
@@ -439,7 +439,7 @@ function BuilderTab({
                       <SelectTrigger className="w-full min-w-0 flex-1">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="border-zinc-800 bg-zinc-950">
+                      <SelectContent className="border-border bg-background">
                         {INDICATORS.map((ind) => (
                           <SelectItem key={ind} value={ind}>
                             {ind}
@@ -451,7 +451,7 @@ function BuilderTab({
                       <SelectTrigger className="w-36 shrink-0">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="border-zinc-800 bg-zinc-950">
+                      <SelectContent className="border-border bg-background">
                         {OPERATORS.map((op) => (
                           <SelectItem key={op} value={op}>
                             {op}
@@ -468,7 +468,7 @@ function BuilderTab({
                     <Button
                       size="sm"
                       variant="ghost"
-                      className="h-8 shrink-0 px-2 text-red-400"
+                      className="h-8 shrink-0 px-2 text-down"
                       onClick={() => delRow(i)}
                       disabled={rows.length <= 1}
                     >
@@ -479,7 +479,7 @@ function BuilderTab({
                 <Button
                   size="sm"
                   variant="outline"
-                  className="h-8 border-zinc-700"
+                  className="h-8 border-input"
                   onClick={addRow}
                 >
                   <Plus className="mr-1 h-3.5 w-3.5" /> Add rule
@@ -491,7 +491,7 @@ function BuilderTab({
                       <SelectTrigger className="w-full">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="border-zinc-800 bg-zinc-950">
+                      <SelectContent className="border-border bg-background">
                         {ACTIONS.map((a) => (
                           <SelectItem key={a} value={a}>
                             {a}
@@ -522,23 +522,23 @@ function BuilderTab({
                   spellCheck={false}
                   className="font-mono text-xs leading-relaxed"
                 />
-                <p className="text-xs text-zinc-500">
-                  Implement <span className="font-mono text-zinc-400">on_bar(ctx)</span> — the ctx
+                <p className="text-xs text-muted-foreground">
+                  Implement <span className="font-mono text-muted-foreground">on_bar(ctx)</span> — the ctx
                   API is documented in the template comments.
                 </p>
               </div>
             )}
 
             {kind === "webhook" && (
-              <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 text-sm text-zinc-400">
+              <div className="rounded-lg border border-border bg-card/60 p-3 text-sm text-muted-foreground">
                 External systems POST signals to the lab webhook. Your signing secret is stored in
                 the strategy config:{" "}
-                <span className="break-all font-mono text-xs text-amber-300">{secret || "…"}</span>
+                <span className="break-all font-mono text-xs text-warn">{secret || "…"}</span>
               </div>
             )}
 
             {kind === "external" && (
-              <div className="rounded-lg border border-zinc-800 bg-zinc-900/60 p-3 text-sm text-zinc-400">
+              <div className="rounded-lg border border-border bg-card/60 p-3 text-sm text-muted-foreground">
                 The strategy is served by an SRP runner — register the endpoint in the Runners tab.
               </div>
             )}
@@ -550,7 +550,7 @@ function BuilderTab({
             <Button
               onClick={create}
               disabled={busy}
-              className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+              className="bg-amber-500 text-zinc-950 hover:bg-primary"
             >
               Create Strategy
             </Button>
@@ -568,16 +568,16 @@ function BuilderTab({
           }
         }}
       >
-        <DialogContent className="max-w-2xl border-zinc-800 bg-zinc-950">
+        <DialogContent className="max-w-2xl border-border bg-background">
           <DialogHeader>
             <DialogTitle>Test run — {testFor?.name}</DialogTitle>
           </DialogHeader>
           {!test ? (
-            <div className="flex items-center gap-2 py-8 text-sm text-zinc-500">
+            <div className="flex items-center gap-2 py-8 text-sm text-muted-foreground">
               <Loader2 className="h-4 w-4 animate-spin" /> Evaluating rules against recent bars…
             </div>
           ) : !test.ok ? (
-            <div className="rounded-lg border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+            <div className="rounded-lg border border-down/30 bg-down-soft p-3 text-sm text-red-300">
               {test.error ?? "Strategy returned an error."}
             </div>
           ) : test.intents.length === 0 ? (
@@ -590,7 +590,7 @@ function BuilderTab({
             <div className="max-h-80 overflow-y-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-zinc-800 text-left text-xs text-zinc-500">
+                  <tr className="border-b border-border text-left text-xs text-muted-foreground">
                     <th className="py-2">Action</th>
                     <th>Size %</th>
                     <th>Reason</th>
@@ -599,23 +599,23 @@ function BuilderTab({
                 </thead>
                 <tbody>
                   {test.intents.map((it, i) => (
-                    <tr key={i} className="border-b border-zinc-800/50">
+                    <tr key={i} className="border-b border-border/50">
                       <td className="py-2">
                         {it.action === "buy" || it.action === "sell" ? (
                           <SideTag side={it.action} />
                         ) : (
-                          <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs font-bold uppercase text-zinc-300">
+                          <span className="rounded bg-accent px-1.5 py-0.5 text-xs font-bold uppercase text-foreground/80">
                             {it.action}
                           </span>
                         )}
                       </td>
-                      <td className="py-2 font-mono tabular-nums text-zinc-300">
+                      <td className="py-2 font-mono tabular-nums text-foreground/80">
                         {fmtNum(it.size_pct, 1)}%
                       </td>
-                      <td className="max-w-56 truncate py-2 text-xs text-zinc-400">
+                      <td className="max-w-56 truncate py-2 text-xs text-muted-foreground">
                         {it.reason || "—"}
                       </td>
-                      <td className="py-2 text-xs text-zinc-500">{fmtTime(it.bar_ts)}</td>
+                      <td className="py-2 text-xs text-muted-foreground">{fmtTime(it.bar_ts)}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -658,21 +658,21 @@ function SignalsTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Webhook className="h-4 w-4 text-amber-400" /> Webhook setup
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Webhook className="h-4 w-4 text-warn" /> Webhook setup
         </h3>
         <div className="space-y-3">
           <div>
-            <Label className="text-xs uppercase tracking-wider text-zinc-500">Endpoint URL</Label>
+            <Label className="text-xs uppercase tracking-wider text-muted-foreground">Endpoint URL</Label>
             <div className="mt-1 flex items-center gap-2">
-              <code className="flex-1 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-zinc-300">
+              <code className="flex-1 overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-foreground/80">
                 {hookUrl || "…"}
               </code>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9 border-zinc-700"
+                className="h-9 border-input"
                 onClick={() => copy(hookUrl, "URL")}
               >
                 <ClipboardCopy className="h-3.5 w-3.5" />
@@ -680,32 +680,32 @@ function SignalsTab({
             </div>
           </div>
           <div>
-            <Label className="text-xs uppercase tracking-wider text-zinc-500">Signing secret</Label>
+            <Label className="text-xs uppercase tracking-wider text-muted-foreground">Signing secret</Label>
             <div className="mt-1 flex items-center gap-2">
-              <code className="flex-1 overflow-x-auto rounded-lg border border-zinc-800 bg-zinc-950 px-3 py-2 font-mono text-xs text-amber-300">
+              <code className="flex-1 overflow-x-auto rounded-lg border border-border bg-background px-3 py-2 font-mono text-xs text-warn">
                 {secret || "…"}
               </code>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-9 border-zinc-700"
+                className="h-9 border-input"
                 onClick={() => copy(secret, "Secret")}
               >
                 <ClipboardCopy className="h-3.5 w-3.5" />
               </Button>
             </div>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="mt-1 text-xs text-muted-foreground">
               Stored in the webhook strategy config — send it in the <span className="font-mono">X-Lab-Secret</span> header.
             </p>
           </div>
           <div>
-            <Label className="text-xs uppercase tracking-wider text-zinc-500">Example</Label>
+            <Label className="text-xs uppercase tracking-wider text-muted-foreground">Example</Label>
             <div className="relative mt-1">
               <CodeBlock text={curl} />
               <Button
                 size="sm"
                 variant="outline"
-                className="absolute right-2 top-2 h-7 border-zinc-700 bg-zinc-900"
+                className="absolute right-2 top-2 h-7 border-input bg-card"
                 onClick={() => copy(curl, "curl example")}
               >
                 <ClipboardCopy className="h-3.5 w-3.5" />
@@ -715,9 +715,9 @@ function SignalsTab({
         </div>
       </div>
 
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Radio className="h-4 w-4 text-amber-400" /> Recent signals
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Radio className="h-4 w-4 text-warn" /> Recent signals
         </h3>
         {signals.length === 0 ? (
           <EmptyState
@@ -726,10 +726,10 @@ function SignalsTab({
             hint="Active strategies and webhook posts land here."
           />
         ) : (
-          <div className="max-h-96 overflow-auto rounded-lg border border-zinc-800">
+          <div className="max-h-96 overflow-auto rounded-lg border border-border">
             <table className="w-full text-sm">
-              <thead className="sticky top-0 bg-zinc-900">
-                <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
+              <thead className="sticky top-0 bg-card">
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="px-3 py-2 font-medium">Time</th>
                   <th className="px-3 py-2 font-medium">Strategy</th>
                   <th className="px-3 py-2 font-medium">Source</th>
@@ -742,18 +742,18 @@ function SignalsTab({
               </thead>
               <tbody>
                 {signals.map((s) => (
-                  <tr key={s.id} className="border-b border-zinc-800/50 last:border-0">
-                    <td className="px-3 py-2 text-xs text-zinc-400">{fmtTime(s.created_at)}</td>
-                    <td className="px-3 py-2 text-zinc-300">{nameOf(s.strategy_id)}</td>
-                    <td className="px-3 py-2 text-xs text-zinc-500">{s.source}</td>
-                    <td className="px-3 py-2 font-mono text-xs text-zinc-300">{s.symbol}</td>
+                  <tr key={s.id} className="border-b border-border/50 last:border-0">
+                    <td className="px-3 py-2 text-xs text-muted-foreground">{fmtTime(s.created_at)}</td>
+                    <td className="px-3 py-2 text-foreground/80">{nameOf(s.strategy_id)}</td>
+                    <td className="px-3 py-2 text-xs text-muted-foreground">{s.source}</td>
+                    <td className="px-3 py-2 font-mono text-xs text-foreground/80">{s.symbol}</td>
                     <td className="px-3 py-2">
                       <SideTag side={s.side} />
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-zinc-300">
+                    <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-foreground/80">
                       {fmtNum(s.price, s.price >= 100 ? 2 : 5)}
                     </td>
-                    <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-zinc-300">
+                    <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-foreground/80">
                       {fmtNum(s.size, 2)}
                     </td>
                     <td className="px-3 py-2">
@@ -810,10 +810,10 @@ function RunnersTab({ runners, loading, reload }: { runners: LabRunner[]; loadin
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           SRP (Strategy Runner Protocol) endpoints — external processes that serve strategies.
         </p>
-        <Button onClick={() => setOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+        <Button onClick={() => setOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
           <Plus className="mr-1 h-4 w-4" /> Add Runner
         </Button>
       </div>
@@ -831,25 +831,25 @@ function RunnersTab({ runners, loading, reload }: { runners: LabRunner[]; loadin
           {runners.map((r) => (
             <div
               key={r.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3"
             >
               <div className="flex min-w-0 items-center gap-3">
-                <Server className="h-4 w-4 shrink-0 text-zinc-500" />
+                <Server className="h-4 w-4 shrink-0 text-muted-foreground" />
                 <div className="min-w-0">
-                  <div className="flex items-center gap-2 text-sm font-medium text-zinc-200">
+                  <div className="flex items-center gap-2 text-sm font-medium text-foreground/90">
                     {r.name} <StatusBadge status={r.status} />
                   </div>
-                  <div className="truncate font-mono text-xs text-zinc-500">{r.endpoint_url}</div>
+                  <div className="truncate font-mono text-xs text-muted-foreground">{r.endpoint_url}</div>
                 </div>
               </div>
               <div className="flex items-center gap-3">
-                <span className="text-xs text-zinc-500">
+                <span className="text-xs text-muted-foreground">
                   last seen {r.last_seen ? fmtTime(r.last_seen) : "never"}
                 </span>
                 <Button
                   size="sm"
                   variant="ghost"
-                  className="h-8 px-2 text-red-400"
+                  className="h-8 px-2 text-down"
                   onClick={() => remove(r)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -861,7 +861,7 @@ function RunnersTab({ runners, loading, reload }: { runners: LabRunner[]; loadin
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950">
+        <DialogContent className="border-border bg-background">
           <DialogHeader>
             <DialogTitle>Add SRP Runner</DialogTitle>
           </DialogHeader>
@@ -884,7 +884,7 @@ function RunnersTab({ runners, loading, reload }: { runners: LabRunner[]; loadin
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               Register Runner
             </Button>
           </DialogFooter>
@@ -953,8 +953,8 @@ function ImportPanel({
   };
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
+    <div className="rounded-xl border border-border bg-card/60 p-4">
+      <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
         {icon} {title}
       </h3>
       <Textarea
@@ -969,13 +969,13 @@ function ImportPanel({
         <Button
           onClick={doImport}
           disabled={busy}
-          className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+          className="bg-amber-500 text-zinc-950 hover:bg-primary"
         >
           {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Upload className="mr-1 h-4 w-4" />}
           Parse source
         </Button>
         {result?.ok && result.config && (
-          <Button variant="outline" className="border-zinc-700" onClick={createDraft} disabled={creating}>
+          <Button variant="outline" className="border-input" onClick={createDraft} disabled={creating}>
             {creating ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Check className="mr-1 h-4 w-4" />}
             Create draft strategy
           </Button>
@@ -986,32 +986,32 @@ function ImportPanel({
         <div className="mt-4 space-y-3">
           <div className="flex items-center gap-2">
             {result.ok ? (
-              <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-xs font-medium text-emerald-400">
+              <span className="rounded-md border border-up/30 bg-up-soft px-2 py-0.5 text-xs font-medium text-up">
                 parsed
               </span>
             ) : (
-              <span className="rounded-md border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-xs font-medium text-red-400">
+              <span className="rounded-md border border-down/30 bg-down-soft px-2 py-0.5 text-xs font-medium text-down">
                 failed
               </span>
             )}
             {result.needs_review && (
-              <span className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-medium text-amber-400">
+              <span className="rounded-md border border-warn/30 bg-warn-soft px-2 py-0.5 text-xs font-medium text-warn">
                 needs review
               </span>
             )}
           </div>
           {result.findings.length > 0 && (
-            <ul className="space-y-1 rounded-lg border border-zinc-800 bg-zinc-950/50 p-3">
+            <ul className="space-y-1 rounded-lg border border-border bg-background/50 p-3">
               {result.findings.map((f, i) => (
-                <li key={i} className="flex items-start gap-2 text-xs text-zinc-400">
-                  <span className="mt-0.5 text-amber-400">•</span> {f}
+                <li key={i} className="flex items-start gap-2 text-xs text-muted-foreground">
+                  <span className="mt-0.5 text-warn">•</span> {f}
                 </li>
               ))}
             </ul>
           )}
           {result.config && (
             <div>
-              <span className="text-xs uppercase tracking-wider text-zinc-500">Mapped config</span>
+              <span className="text-xs uppercase tracking-wider text-muted-foreground">Mapped config</span>
               <div className="mt-1">
                 <CodeBlock text={JSON.stringify(result.config, null, 2)} />
               </div>
@@ -1029,14 +1029,14 @@ function ImportTab({ onDraftCreated }: { onDraftCreated: () => void }) {
       <ImportPanel
         which="ea"
         title="Import EA source (MQL)"
-        icon={<FileCode2 className="h-4 w-4 text-amber-400" />}
+        icon={<FileCode2 className="h-4 w-4 text-warn" />}
         placeholder="// paste EA / indicator .mq4 / .mq5 source here…"
         onDraftCreated={onDraftCreated}
       />
       <ImportPanel
         which="pine"
         title="Import Pine Script"
-        icon={<Braces className="h-4 w-4 text-amber-400" />}
+        icon={<Braces className="h-4 w-4 text-warn" />}
         placeholder="//@version=5\n// paste Pine Script source here…"
         onDraftCreated={onDraftCreated}
       />
@@ -1098,20 +1098,20 @@ export function LabView() {
         sub="Build, code, import and wire strategies — visual rules, Python sandbox, webhooks and external runners"
         icon={<FlaskConical className="h-5 w-5" />}
         action={
-          <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-500">
+          <span className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground">
             {strategies.length} strategies · {signals.length} signals
           </span>
         }
       />
 
       {error && strategies.length === 0 && !loading ? (
-        <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm text-amber-300">
+        <div className="rounded-xl border border-warn/30 bg-amber-500/5 p-4 text-sm text-warn">
           {error} — the lab engine may still be booting; retrying automatically.
         </div>
       ) : null}
 
       <Tabs value={tab} onValueChange={setTab}>
-        <TabsList className="bg-zinc-900">
+        <TabsList className="bg-card">
           <TabsTrigger value="builder">Builder</TabsTrigger>
           <TabsTrigger value="signals">Signals</TabsTrigger>
           <TabsTrigger value="runners">Runners</TabsTrigger>
@@ -1141,7 +1141,7 @@ export function LabView() {
         </TabsContent>
       </Tabs>
 
-      <p className="flex items-center gap-1.5 text-xs text-zinc-600">
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground/60">
         <Code2 className="h-3 w-3" /> strategies run on the paper engine until you hook them to a
         live account
       </p>

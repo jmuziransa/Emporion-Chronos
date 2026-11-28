@@ -147,6 +147,19 @@ async def run_job(job_id: str,
     return {"ok": True, "job": _row_out(fresh) if fresh else None, **out}
 
 
+@router.delete("/jobs/{job_id}")
+async def delete_job(job_id: str,
+                     user: Annotated[dict, Depends(get_current_user)],
+                     db: Annotated[Database, Depends(get_db)],
+                     engines: Annotated[EngineHub, Depends(get_engines)]):
+    """Delete a quant job (parity with backtests/lab/marketplace DELETE)."""
+    _get_job(db, user["id"], job_id)  # 404s when missing/foreign
+    quant = engines.quant
+    if quant is None or not quant.delete_job(job_id):
+        db.execute("DELETE FROM quant_jobs WHERE id=?", (job_id,))
+    return {"ok": True, "deleted": job_id}
+
+
 # -------------------------------------------------------------- factors catalog
 # Static contract list (mirrors engines/quant/factors.py) — used as fallback
 # when the quant engine is not loaded.

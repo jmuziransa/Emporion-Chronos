@@ -75,18 +75,18 @@ interface Subscription {
 /* ----------------------------------------------------------------- helpers */
 
 const KIND_TONE: Record<string, string> = {
-  strategy: "border-amber-500/30 bg-amber-500/10 text-amber-300",
+  strategy: "border-warn/30 bg-warn-soft text-warn",
   signal: "border-sky-500/30 bg-sky-500/10 text-sky-300",
   agent: "border-violet-500/30 bg-violet-500/10 text-violet-300",
-  copier: "border-emerald-500/30 bg-emerald-500/10 text-emerald-300",
-  dataset: "border-zinc-600 bg-zinc-800 text-zinc-300",
+  copier: "border-up/30 bg-up-soft text-emerald-300",
+  dataset: "border-input bg-accent text-foreground/80",
 };
 
 function KindBadge({ kind }: { kind: string }) {
   return (
     <span
       className={`inline-flex items-center rounded-md border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-        KIND_TONE[kind] ?? "border-zinc-600 bg-zinc-800 text-zinc-300"
+        KIND_TONE[kind] ?? "border-input bg-accent text-foreground/80"
       }`}
     >
       {kind}
@@ -97,7 +97,7 @@ function KindBadge({ kind }: { kind: string }) {
 function NumCell({ value, digits = 2, signed = false }: { value: number | null | undefined; digits?: number; signed?: boolean }) {
   const v = Number(value ?? 0);
   return (
-    <span className="font-mono tabular-nums text-zinc-300">
+    <span className="font-mono tabular-nums text-foreground/80">
       {signed && v > 0 ? "+" : ""}
       {fmtNum(v, digits)}
     </span>
@@ -107,13 +107,13 @@ function NumCell({ value, digits = 2, signed = false }: { value: number | null |
 function StatMini({ label, value }: { label: string; value: string }) {
   return (
     <div className="text-center">
-      <div className="font-mono text-sm text-zinc-200">{value}</div>
-      <div className="text-[10px] uppercase tracking-wide text-zinc-600">{label}</div>
+      <div className="font-mono text-sm text-foreground/90">{value}</div>
+      <div className="text-[10px] uppercase tracking-wide text-muted-foreground/60">{label}</div>
     </div>
   );
 }
 
-const MEDAL_COLORS = ["text-amber-400", "text-zinc-300", "text-amber-700"];
+const MEDAL_COLORS = ["text-warn", "text-foreground/80", "text-amber-700"];
 
 /* ------------------------------------------------------------------- view */
 
@@ -205,13 +205,13 @@ export function MarketplaceView() {
   return (
     <div className="space-y-6">
       <Toolbar title="Marketplace" subtitle="Share and subscribe to strategies, signal feeds and agents.">
-        <Badge variant="outline" className="border-amber-500/30 text-amber-400">
+        <Badge variant="outline" className="border-warn/30 text-warn">
           <Store className="mr-1 h-3 w-3" /> Beta — everything free
         </Badge>
       </Toolbar>
 
       <Tabs defaultValue="browse">
-        <TabsList className="border border-zinc-800 bg-zinc-950">
+        <TabsList className="border border-border bg-background">
           <TabsTrigger value="browse">Browse</TabsTrigger>
           <TabsTrigger value="leaderboard">Leaderboard</TabsTrigger>
           <TabsTrigger value="mine">My Listings</TabsTrigger>
@@ -227,16 +227,16 @@ export function MarketplaceView() {
           ) : (
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
               {listings.map((l) => (
-                <div key={l.id} className="flex flex-col rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+                <div key={l.id} className="flex flex-col rounded-xl border border-border bg-card/60 p-5">
                   <div className="mb-2 flex items-start justify-between gap-2">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-semibold text-zinc-100">{l.title}</span>
-                      {l.verified && <BadgeCheck className="h-4 w-4 text-amber-400" aria-label="verified" />}
+                      <span className="text-sm font-semibold text-foreground">{l.title}</span>
+                      {l.verified && <BadgeCheck className="h-4 w-4 text-warn" aria-label="verified" />}
                     </div>
                     <KindBadge kind={l.kind} />
                   </div>
-                  <p className="mb-4 line-clamp-2 min-h-8 text-xs text-zinc-500">{l.description || "—"}</p>
-                  <div className="mb-4 grid grid-cols-4 gap-1 rounded-lg border border-zinc-800/60 bg-zinc-950 py-2">
+                  <p className="mb-4 line-clamp-2 min-h-8 text-xs text-muted-foreground">{l.description || "—"}</p>
+                  <div className="mb-4 grid grid-cols-4 gap-1 rounded-lg border border-border bg-background py-2">
                     <StatMini label="Win" value={l.stats?.win_rate != null ? `${fmtNum(l.stats.win_rate, 1)}%` : "—"} />
                     <StatMini label="Sharpe" value={l.stats?.sharpe != null ? fmtNum(l.stats.sharpe, 2) : "—"} />
                     <StatMini label="MaxDD" value={l.stats?.max_dd != null ? `${fmtNum(l.stats.max_dd, 1)}%` : "—"} />
@@ -244,12 +244,12 @@ export function MarketplaceView() {
                   </div>
                   <div className="mt-auto flex items-center justify-between">
                     <div>
-                      <span className="font-mono text-sm font-semibold text-emerald-400">$0.00</span>
-                      <span className="text-xs text-zinc-500"> / month</span>{" "}
+                      <span className="font-mono text-sm font-semibold text-up">$0.00</span>
+                      <span className="text-xs text-muted-foreground"> / month</span>{" "}
                       <BetaBadge>beta</BetaBadge>
                     </div>
                     {subscribedIds.has(l.id) ? (
-                      <Badge className="border border-emerald-500/30 bg-emerald-500/10 text-emerald-400" variant="outline">
+                      <Badge className="border border-up/30 bg-up-soft text-up" variant="outline">
                         Subscribed
                       </Badge>
                     ) : (
@@ -257,7 +257,7 @@ export function MarketplaceView() {
                         size="sm"
                         onClick={() => setSubscribing(l)}
                         disabled={busy}
-                        className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+                        className="bg-amber-500 text-zinc-950 hover:bg-primary"
                       >
                         Subscribe
                       </Button>
@@ -276,11 +276,11 @@ export function MarketplaceView() {
           ) : sortedLeaders.length === 0 ? (
             <EmptyState title="Leaderboard is empty" hint="Rankings build as listings accumulate track record" />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-zinc-800">
-              <div className="overflow-x-auto bg-zinc-900/60">
+            <div className="overflow-hidden rounded-xl border border-border">
+              <div className="overflow-x-auto bg-card/60">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th className="px-3 py-2.5">#</th>
                       <th className="px-3 py-2.5">Listing</th>
                       <th className="px-3 py-2.5 text-right">ROI</th>
@@ -292,25 +292,25 @@ export function MarketplaceView() {
                       <th className="px-3 py-2.5 text-right">Subs</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-800/60">
+                  <tbody className="divide-y divide-border/60">
                     {sortedLeaders.map((r, i) => (
-                      <tr key={(r.listing_id ?? r.id) ?? i} className="text-zinc-300">
+                      <tr key={(r.listing_id ?? r.id) ?? i} className="text-foreground/80">
                         <td className="px-3 py-2.5">
                           {i < 3 ? (
                             <Medal className={`h-4 w-4 ${MEDAL_COLORS[i]}`} />
                           ) : (
-                            <span className="font-mono text-xs text-zinc-500">{i + 1}</span>
+                            <span className="font-mono text-xs text-muted-foreground">{i + 1}</span>
                           )}
                         </td>
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-zinc-100">{r.title}</span>
-                            {r.verified && <BadgeCheck className="h-3.5 w-3.5 text-amber-400" />}
+                            <span className="font-medium text-foreground">{r.title}</span>
+                            {r.verified && <BadgeCheck className="h-3.5 w-3.5 text-warn" />}
                             <KindBadge kind={r.kind} />
                           </div>
                         </td>
                         <td className="px-3 py-2.5 text-right">
-                          <span className={`font-mono tabular-nums ${Number(r.roi ?? 0) >= 0 ? "text-emerald-400" : "text-red-400"}`}>
+                          <span className={`font-mono tabular-nums ${Number(r.roi ?? 0) >= 0 ? "text-up" : "text-down"}`}>
                             {Number(r.roi ?? 0) > 0 ? "+" : ""}
                             {fmtNum(r.roi, 1)}%
                           </span>
@@ -321,7 +321,7 @@ export function MarketplaceView() {
                         <td className="px-3 py-2.5 text-right">
                           <NumCell value={r.sortino} />
                         </td>
-                        <td className="px-3 py-2.5 text-right font-mono text-red-400">{fmtNum(r.max_dd, 1)}%</td>
+                        <td className="px-3 py-2.5 text-right font-mono text-down">{fmtNum(r.max_dd, 1)}%</td>
                         <td className="px-3 py-2.5 text-right">
                           <NumCell value={r.profit_factor} />
                         </td>
@@ -329,7 +329,7 @@ export function MarketplaceView() {
                           <NumCell value={r.months} digits={0} />
                         </td>
                         <td className="px-3 py-2.5 text-right">
-                          <span className="inline-flex items-center gap-1 font-mono text-xs text-zinc-400">
+                          <span className="inline-flex items-center gap-1 font-mono text-xs text-muted-foreground">
                             <Users className="h-3 w-3" /> {fmtNum(r.subscribers ?? 0, 0)}
                           </span>
                         </td>
@@ -345,7 +345,7 @@ export function MarketplaceView() {
         {/* ------------------------------------------------------ my listings */}
         <TabsContent value="mine" className="mt-4 space-y-4">
           <div className="flex justify-end">
-            <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               <Plus className="mr-2 h-4 w-4" /> New listing
             </Button>
           </div>
@@ -354,11 +354,11 @@ export function MarketplaceView() {
           ) : listings.length === 0 ? (
             <EmptyState title="You have no listings" hint="Publish a strategy, signal feed or agent — free during beta" />
           ) : (
-            <div className="overflow-hidden rounded-xl border border-zinc-800">
-              <div className="overflow-x-auto bg-zinc-900/60">
+            <div className="overflow-hidden rounded-xl border border-border">
+              <div className="overflow-x-auto bg-card/60">
                 <table className="w-full text-sm">
                   <thead>
-                    <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                       <th className="px-3 py-2.5">Title</th>
                       <th className="px-3 py-2.5">Kind</th>
                       <th className="px-3 py-2.5">Price</th>
@@ -366,23 +366,23 @@ export function MarketplaceView() {
                       <th className="px-3 py-2.5">Created</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-zinc-800/60">
+                  <tbody className="divide-y divide-border/60">
                     {listings.map((l) => (
-                      <tr key={l.id} className="text-zinc-300">
+                      <tr key={l.id} className="text-foreground/80">
                         <td className="px-3 py-2.5">
                           <div className="flex items-center gap-2">
-                            <span className="font-medium text-zinc-100">{l.title}</span>
-                            {l.verified && <BadgeCheck className="h-3.5 w-3.5 text-amber-400" />}
+                            <span className="font-medium text-foreground">{l.title}</span>
+                            {l.verified && <BadgeCheck className="h-3.5 w-3.5 text-warn" />}
                           </div>
                         </td>
                         <td className="px-3 py-2.5">
                           <KindBadge kind={l.kind} />
                         </td>
-                        <td className="px-3 py-2.5 font-mono text-emerald-400">$0.00 / mo</td>
+                        <td className="px-3 py-2.5 font-mono text-up">$0.00 / mo</td>
                         <td className="px-3 py-2.5">
                           <StatusBadge status={l.active ? "active" : "paused"} />
                         </td>
-                        <td className="px-3 py-2.5 text-xs text-zinc-500">
+                        <td className="px-3 py-2.5 text-xs text-muted-foreground">
                           {l.created_at ? new Date(l.created_at).toLocaleDateString() : "—"}
                         </td>
                       </tr>
@@ -405,14 +405,14 @@ export function MarketplaceView() {
               {subs.map((s) => (
                 <div
                   key={s.id}
-                  className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/60 px-4 py-3"
+                  className="flex items-center justify-between rounded-lg border border-border bg-card/60 px-4 py-3"
                 >
                   <div>
-                    <div className="flex items-center gap-2 text-sm font-medium text-zinc-100">
+                    <div className="flex items-center gap-2 text-sm font-medium text-foreground">
                       {s.title ?? s.listing_title ?? s.listing_id}
                       {(s.kind ?? s.listing_kind) && <KindBadge kind={(s.kind ?? s.listing_kind) as string} />}
                     </div>
-                    <div className="text-xs text-zinc-500">
+                    <div className="text-xs text-muted-foreground">
                       $0.00 / month (beta)
                       {s.created_at ? ` · since ${new Date(s.created_at).toLocaleDateString()}` : ""}
                     </div>
@@ -422,7 +422,7 @@ export function MarketplaceView() {
                     variant="outline"
                     disabled={busy}
                     onClick={() => doUnsubscribe(s)}
-                    className="border-zinc-800 bg-zinc-900 text-red-400 hover:bg-zinc-800 hover:text-red-300"
+                    className="border-border bg-card text-down hover:bg-accent hover:text-red-300"
                   >
                     <XCircle className="mr-1 h-3.5 w-3.5" /> Cancel
                   </Button>
@@ -435,7 +435,7 @@ export function MarketplaceView() {
 
       {/* subscribe confirm */}
       <AlertDialog open={subscribing !== null} onOpenChange={(o) => !o && setSubscribing(null)}>
-        <AlertDialogContent className="border-zinc-800 bg-zinc-950">
+        <AlertDialogContent className="border-border bg-background">
           <AlertDialogHeader>
             <AlertDialogTitle>Subscribe to “{subscribing?.title}”?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -444,8 +444,8 @@ export function MarketplaceView() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="border-zinc-800 bg-zinc-900">Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={doSubscribe} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <AlertDialogCancel className="border-border bg-card">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={doSubscribe} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               <Sparkles className="mr-1.5 h-3.5 w-3.5" /> Subscribe for $0.00
             </AlertDialogAction>
           </AlertDialogFooter>
@@ -454,39 +454,39 @@ export function MarketplaceView() {
 
       {/* create listing dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="border-zinc-800 bg-zinc-950">
+        <DialogContent className="border-border bg-background">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
-              <Trophy className="h-4 w-4 text-amber-400" /> New listing
+              <Trophy className="h-4 w-4 text-warn" /> New listing
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-400">Title</Label>
+              <Label className="text-xs text-muted-foreground">Title</Label>
               <Input
                 value={draft.title}
                 onChange={(e) => setDraft({ ...draft, title: e.target.value })}
                 placeholder="Golden Hour Momentum"
-                className="border-zinc-800 bg-zinc-950 text-sm"
+                className="border-border bg-background text-sm"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-400">Description</Label>
+              <Label className="text-xs text-muted-foreground">Description</Label>
               <Textarea
                 value={draft.description}
                 onChange={(e) => setDraft({ ...draft, description: e.target.value })}
                 placeholder="What does it trade, on which symbols, risk profile…"
-                className="min-h-20 border-zinc-800 bg-zinc-950 text-sm"
+                className="min-h-20 border-border bg-background text-sm"
               />
             </div>
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label className="text-xs text-zinc-400">Kind</Label>
+                <Label className="text-xs text-muted-foreground">Kind</Label>
                 <Select value={draft.kind} onValueChange={(v) => setDraft({ ...draft, kind: v })}>
-                  <SelectTrigger className="border-zinc-800 bg-zinc-950 text-sm">
+                  <SelectTrigger className="border-border bg-background text-sm">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {["strategy", "signal", "agent", "copier", "dataset"].map((k) => (
                       <SelectItem key={k} value={k} className="capitalize">
                         {k}
@@ -496,21 +496,21 @@ export function MarketplaceView() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-zinc-400">Reference id</Label>
+                <Label className="text-xs text-muted-foreground">Reference id</Label>
                 <Input
                   value={draft.ref_id}
                   onChange={(e) => setDraft({ ...draft, ref_id: e.target.value })}
                   placeholder="strategy / agent id"
-                  className="border-zinc-800 bg-zinc-950 font-mono text-sm"
+                  className="border-border bg-background font-mono text-sm"
                 />
               </div>
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)} className="border-zinc-800 bg-zinc-900">
+            <Button variant="outline" onClick={() => setCreateOpen(false)} className="border-border bg-card">
               Cancel
             </Button>
-            <Button onClick={doCreate} disabled={creating} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={doCreate} disabled={creating} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               {creating ? "Publishing…" : "Publish — $0.00 / month"}
             </Button>
           </DialogFooter>

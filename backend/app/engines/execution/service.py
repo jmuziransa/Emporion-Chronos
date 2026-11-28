@@ -18,6 +18,7 @@ import asyncio
 import contextlib
 import time
 
+from ..core.pausing import engine_paused
 from ...brokers import context_for
 from ...database import Database, new_id, now
 from ...events import EventBus
@@ -30,11 +31,13 @@ from . import twap as twap_logic
 class ExecutionEngine:
     name = "execution"
 
-    def __init__(self, db: Database, bus: EventBus, brokers: dict, settings_obj=None):
+    def __init__(self, db: Database, bus: EventBus, brokers: dict, settings_obj=None,
+                 hub=None):
         self.db = db
         self.bus = bus
         self.brokers = brokers
         self.settings = settings_obj
+        self.hub = hub
         self._task: asyncio.Task | None = None
         self._stop = asyncio.Event()
         self.cycles = 0
@@ -63,7 +66,8 @@ class ExecutionEngine:
     async def _run(self, interval: float) -> None:
         while not self._stop.is_set():
             try:
-                await self.run_cycle()
+                if not engine_paused(self.db, self.name):
+                    await self.run_cycle()
             except Exception as exc:  # noqa: BLE001 — keep the loop alive
                 self.last_error = f"{type(exc).__name__}: {exc}"
             try:
@@ -108,7 +112,7 @@ class ExecutionEngine:
             deviation=intent.deviation, comment=intent.comment,
             client_order_id=intent.client_order_id, source=intent.source,
             copier_row=intent.copier_row, copy_link_id=intent.copy_link_id,
-            risk_bypass=intent.risk_bypass,
+            risk_bypass=intent.risk_bypass, hub=self.hub,
         )
         position = result.get("position")
         if position and position.get("status") == "open":

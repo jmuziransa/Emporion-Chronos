@@ -8,13 +8,16 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from . import __version__
 from .api import ALL_ROUTERS
 from .brokers import build_registry
 from .config import settings
 from .database import Database
+from .deps import resolve_user
 from .engines import EngineHub
+from .engines.billing.service import UsageMeter
 from .events import EventBus
 from .seed import seed_if_fresh
 
@@ -36,6 +39,7 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
     brokers = build_registry()
     engines = EngineHub(db, bus, brokers, settings_obj=settings)
     engine = engines  # app.state.engine keeps the hub (back-compat alias .engine)
+    usage_meter = UsageMeter(getattr(engines, "billing", None))
     do_seed = seed is None or seed
 
     @contextlib.asynccontextmanager
@@ -48,6 +52,7 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
             await engines.start()
         yield
         await engines.stop()
+        usage_meter.flush()
         db.close()
 
     app = FastAPI(
@@ -66,6 +71,7 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
     app.state.brokers = brokers
     app.state.engine = engine
     app.state.engines = engines
+    app.state.usage_meter = usage_meter
 
     app.add_middleware(
         CORSMiddleware,
@@ -74,6 +80,26 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.middleware("http")
+    async def plan_usage_middleware(request, call_next):
+        """Meter /api/v1 calls per authenticated user + enforce plan api_rpm."""
+        if not request.url.path.startswith("/api/v1"):
+            return await call_next(request)
+        billing = getattr(engines, "billing", None)
+        user = None
+        with contextlib.suppress(Exception):
+            user = resolve_user(request)
+        if user is not None and billing is not None:
+            limits = billing.plan_limits(user["id"])
+            if not usage_meter.allow(user["id"], limits.get("api_rpm")):
+                return JSONResponse(
+                    {"detail": "plan api rate limit exceeded (upgrade plan)"},
+                    status_code=429)
+        response = await call_next(request)
+        if user is not None:
+            usage_meter.count(user["id"])
+        return response
 
     for router in ALL_ROUTERS:
         app.include_router(router)
@@ -85,10 +111,11 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
 
     @app.get("/health", tags=["system"])
     async def health():
+        copying = getattr(engines, "copying", None)
         return {
             "status": "ok",
             "version": __version__,
-            "engine": engines.copying.status(),
+            "engine": copying.status() if copying is not None else None,
             "engines": engines.status(),
         }
 

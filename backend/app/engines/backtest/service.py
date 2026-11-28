@@ -223,6 +223,12 @@ class BacktestEngine:
         log: list[str] = [f"[{now()}] run started"]
         self.db.execute("UPDATE backtests SET status='running', progress=0.1 WHERE id=?",
                         (backtest_id,))
+        # usage metering (plan `backtest_runs` counter; never breaks a run)
+        if self.hub is not None:
+            with contextlib.suppress(Exception):
+                billing = getattr(self.hub, "billing", None)
+                if billing is not None and row["user_id"]:
+                    billing.record_usage(row["user_id"], "backtest_runs", 1)
         try:
             out = await self._execute(backtest_id, row, log)
             return out

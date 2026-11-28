@@ -106,14 +106,14 @@ function MonteCarloBars({ mc }: { mc: { p5: number; p50: number; p95: number } }
         const val = Number(v) || 0;
         return (
           <div key={k} className="flex items-center gap-3">
-            <span className="w-8 text-xs text-zinc-500">{k}</span>
-            <div className="h-3 flex-1 overflow-hidden rounded bg-zinc-800">
+            <span className="w-8 text-xs text-muted-foreground">{k}</span>
+            <div className="h-3 flex-1 overflow-hidden rounded bg-accent">
               <div
                 className={cn("h-full rounded", val >= 0 ? "bg-emerald-500/70" : "bg-red-500/70")}
                 style={{ width: `${Math.min(100, (Math.abs(val) / max) * 100)}%` }}
               />
             </div>
-            <span className="w-16 text-right font-mono text-xs tabular-nums text-zinc-300">
+            <span className="w-16 text-right font-mono text-xs tabular-nums text-foreground/80">
               {fmtNum(val, 2)}
             </span>
           </div>
@@ -125,14 +125,14 @@ function MonteCarloBars({ mc }: { mc: { p5: number; p50: number; p95: number } }
 
 function WalkForwardTable({ rows }: { rows: WalkForwardRow[] }) {
   if (rows.length === 0) {
-    return <p className="text-xs text-zinc-500">No walk-forward windows returned.</p>;
+    return <p className="text-xs text-muted-foreground">No walk-forward windows returned.</p>;
   }
   const keys = Array.from(new Set(rows.flatMap((r) => Object.keys(r))));
   return (
-    <div className="max-h-64 overflow-auto rounded-lg border border-zinc-800">
+    <div className="max-h-64 overflow-auto rounded-lg border border-border">
       <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-zinc-900">
-          <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
+        <thead className="sticky top-0 bg-card">
+          <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
             {keys.map((k) => (
               <th key={k} className="px-3 py-2 font-medium">
                 {k}
@@ -142,11 +142,11 @@ function WalkForwardTable({ rows }: { rows: WalkForwardRow[] }) {
         </thead>
         <tbody>
           {rows.map((r, i) => (
-            <tr key={i} className="border-b border-zinc-800/50 last:border-0">
+            <tr key={i} className="border-b border-border/50 last:border-0">
               {keys.map((k) => {
                 const v = r[k];
                 return (
-                  <td key={k} className="px-3 py-2 font-mono text-xs tabular-nums text-zinc-300">
+                  <td key={k} className="px-3 py-2 font-mono text-xs tabular-nums text-foreground/80">
                     {typeof v === "number" ? fmtNum(v, 2) : v == null ? "—" : String(v)}
                   </td>
                 );
@@ -307,7 +307,7 @@ export function BacktestsView() {
         sub="Historical simulation with engine choice, cost modeling and robustness checks"
         icon={<Beaker className="h-5 w-5" />}
         action={
-          <Button onClick={() => setNewOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+          <Button onClick={() => setNewOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
             <Plus className="mr-1 h-4 w-4" /> New backtest
           </Button>
         }
@@ -315,9 +315,9 @@ export function BacktestsView() {
 
       <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
         {/* runs list */}
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-3">
+        <div className="rounded-xl border border-border bg-card/60 p-3">
           <div className="mb-2 flex items-center justify-between px-1">
-            <h3 className="text-sm font-semibold text-zinc-200">Runs</h3>
+            <h3 className="text-sm font-semibold text-foreground/90">Runs</h3>
             <Button size="sm" variant="ghost" className="h-7 px-2" onClick={load}>
               <RefreshCw className="h-3.5 w-3.5" />
             </Button>
@@ -345,14 +345,14 @@ export function BacktestsView() {
                     "w-full rounded-lg border px-3 py-2 text-left transition",
                     b.id === selectedId
                       ? "border-amber-500/40 bg-amber-500/5"
-                      : "border-zinc-800 bg-zinc-950/50 hover:border-zinc-700"
+                      : "border-border bg-background/50 hover:border-input"
                   )}
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="truncate text-sm font-medium text-zinc-200">{b.name}</span>
+                    <span className="truncate text-sm font-medium text-foreground/90">{b.name}</span>
                     <StatusBadge status={b.status} />
                   </div>
-                  <div className="mt-1 flex items-center justify-between text-xs text-zinc-500">
+                  <div className="mt-1 flex items-center justify-between text-xs text-muted-foreground">
                     <span>
                       {b.symbol} · {b.timeframe}
                     </span>
@@ -360,7 +360,7 @@ export function BacktestsView() {
                       SR {b.metrics?.sharpe != null ? fmtNum(b.metrics.sharpe, 2) : "—"}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-[10px] text-zinc-600">{shortTs(b.created_at)}</div>
+                  <div className="mt-0.5 text-[10px] text-muted-foreground/60">{shortTs(b.created_at)}</div>
                 </button>
               ))}
             </div>
@@ -377,18 +377,18 @@ export function BacktestsView() {
             />
           ) : (
             <>
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-zinc-800 bg-zinc-900/60 px-4 py-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card/60 px-4 py-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h3 className="text-base font-semibold text-zinc-100">{selected.name}</h3>
+                    <h3 className="text-base font-semibold text-foreground">{selected.name}</h3>
                     <StatusBadge status={selected.status} />
                   </div>
-                  <p className="mt-0.5 text-xs text-zinc-500">
+                  <p className="mt-0.5 text-xs text-muted-foreground">
                     {selected.symbol} · {selected.timeframe} · created {shortTs(selected.created_at)}
                   </p>
                 </div>
                 {pending && (
-                  <span className="flex items-center gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs text-amber-300">
+                  <span className="flex items-center gap-2 rounded-md border border-warn/30 bg-warn-soft px-2.5 py-1 text-xs text-warn">
                     <Loader2 className="h-3 w-3 animate-spin" /> running — polling every 2s
                   </span>
                 )}
@@ -407,7 +407,7 @@ export function BacktestsView() {
               {pending && !detail && (
                 <div className="space-y-3">
                   <SkeletonRows rows={2} />
-                  <div className="h-48 animate-pulse rounded-xl bg-zinc-900/60" />
+                  <div className="h-48 animate-pulse rounded-xl bg-card/60" />
                 </div>
               )}
 
@@ -419,16 +419,16 @@ export function BacktestsView() {
                     <>
                       <MetricGrid items={metricItems} />
                       <div className="grid gap-6 xl:grid-cols-2">
-                        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                          <h4 className="mb-3 text-sm font-semibold text-zinc-200">Equity curve</h4>
+                        <div className="rounded-xl border border-border bg-card/60 p-4">
+                          <h4 className="mb-3 text-sm font-semibold text-foreground/90">Equity curve</h4>
                           {detail.equity.length >= 2 ? (
                             <EquityChart points={detail.equity} height={220} />
                           ) : (
                             <EmptyState title="No equity points" hint="The run produced no equity series." />
                           )}
                         </div>
-                        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                          <h4 className="mb-3 text-sm font-semibold text-zinc-200">Drawdown</h4>
+                        <div className="rounded-xl border border-border bg-card/60 p-4">
+                          <h4 className="mb-3 text-sm font-semibold text-foreground/90">Drawdown</h4>
                           {detail.equity.length >= 2 ? (
                             <DrawdownChart points={detail.equity} height={220} />
                           ) : (
@@ -437,28 +437,28 @@ export function BacktestsView() {
                         </div>
                       </div>
 
-                      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                        <h4 className="mb-3 text-sm font-semibold text-zinc-200">Trades</h4>
+                      <div className="rounded-xl border border-border bg-card/60 p-4">
+                        <h4 className="mb-3 text-sm font-semibold text-foreground/90">Trades</h4>
                         <TradesTable trades={detail.trades} />
                       </div>
 
-                      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-                        <h4 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-                          <ShieldCheck className="h-4 w-4 text-amber-400" /> Robustness
+                      <div className="rounded-xl border border-border bg-card/60 p-4">
+                        <h4 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+                          <ShieldCheck className="h-4 w-4 text-warn" /> Robustness
                         </h4>
                         <div className="grid gap-6 lg:grid-cols-2">
                           <div>
-                            <p className="mb-2 text-xs uppercase tracking-wider text-zinc-500">
+                            <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">
                               Monte Carlo equity percentiles
                             </p>
                             {detail.result.robustness?.monte_carlo ? (
                               <MonteCarloBars mc={detail.result.robustness.monte_carlo} />
                             ) : (
-                              <p className="text-xs text-zinc-500">No Monte Carlo output.</p>
+                              <p className="text-xs text-muted-foreground">No Monte Carlo output.</p>
                             )}
                           </div>
                           <div>
-                            <p className="mb-2 text-xs uppercase tracking-wider text-zinc-500">
+                            <p className="mb-2 text-xs uppercase tracking-wider text-muted-foreground">
                               Walk-forward windows
                             </p>
                             <WalkForwardTable rows={detail.result.robustness?.walk_forward ?? []} />
@@ -481,7 +481,7 @@ export function BacktestsView() {
 
       {/* new backtest dialog */}
       <Dialog open={newOpen} onOpenChange={setNewOpen}>
-        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto border-zinc-800 bg-zinc-950">
+        <DialogContent className="max-h-[85vh] max-w-xl overflow-y-auto border-border bg-background">
           <DialogHeader>
             <DialogTitle>New backtest</DialogTitle>
           </DialogHeader>
@@ -501,7 +501,7 @@ export function BacktestsView() {
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     <SelectItem value="cross">MA cross (fast/slow)</SelectItem>
                     <SelectItem value="strategy">Lab strategy</SelectItem>
                   </SelectContent>
@@ -527,7 +527,7 @@ export function BacktestsView() {
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder="Pick a strategy" />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {labStrategies.map((s) => (
                       <SelectItem key={s.id} value={s.id}>
                         {s.name} ({s.kind})
@@ -536,7 +536,7 @@ export function BacktestsView() {
                   </SelectContent>
                 </Select>
                 {labStrategies.length === 0 && (
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-muted-foreground">
                     No lab strategies found — create one in the Strategy Lab first.
                   </p>
                 )}
@@ -550,7 +550,7 @@ export function BacktestsView() {
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {SYMBOLS.map((s) => (
                       <SelectItem key={s} value={s}>
                         {s}
@@ -565,7 +565,7 @@ export function BacktestsView() {
                   <SelectTrigger className="w-full">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {TIMEFRAMES.map((t) => (
                       <SelectItem key={t} value={t}>
                         {t}
@@ -585,7 +585,7 @@ export function BacktestsView() {
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="border-zinc-800 bg-zinc-950">
+                <SelectContent className="border-border bg-background">
                   <SelectItem value="event_driven">Event-driven</SelectItem>
                   <SelectItem value="vectorized">Vectorized</SelectItem>
                 </SelectContent>
@@ -626,7 +626,7 @@ export function BacktestsView() {
             <Button
               onClick={create}
               disabled={creating || (mode === "strategy" && !strategyId)}
-              className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+              className="bg-amber-500 text-zinc-950 hover:bg-primary"
             >
               {creating ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />

@@ -19,6 +19,7 @@ import asyncio
 import contextlib
 import time
 
+from ..core.pausing import engine_paused
 from ...brokers import context_for
 from ...database import Database, now
 from ...events import EventBus
@@ -66,7 +67,8 @@ class MonitoringEngine:
     async def _run(self, interval: float) -> None:
         while not self._stop.is_set():
             try:
-                await self.run_cycle()
+                if not engine_paused(self.db, self.name):
+                    await self.run_cycle()
             except Exception as exc:  # noqa: BLE001
                 self.last_error = f"{type(exc).__name__}: {exc}"
             try:
@@ -80,10 +82,9 @@ class MonitoringEngine:
         self.last_cycle_at = now()
         accounts = await self._check_accounts()
         copiers = self._check_copiers()
-        engines = self._check_engines()
+        engines = await self._check_engines()
         return {"accounts": accounts, "copiers": copiers, "engines": engines,
                 "alerts": self._alerts_last_hour()}
-
     # ---- accounts ----
     async def _check_accounts(self) -> dict:
         rows = self.db.query("SELECT * FROM broker_accounts")
@@ -136,7 +137,7 @@ class MonitoringEngine:
         return {"total": total, "with_errors": failed}
 
     # ---- engines ----
-    def _check_engines(self) -> dict:
+    async def _check_engines(self) -> dict:
         out = {}
         if self.hub is None:
             return out
@@ -146,6 +147,19 @@ class MonitoringEngine:
             if st.get("last_error"):
                 self._alert(None, "warning", "engine", f"engine.{name}.error",
                             f"{name} engine last error: {st['last_error']}", {})
+                # engine_down notification (best-effort; zeroed beta lands in
+                # the outbox) — routed to the admin user when one exists
+                with contextlib.suppress(Exception):
+                    from ..notifications.service import notify_template
+
+                    admin = self.db.one(
+                        "SELECT id FROM users WHERE role='admin' ORDER BY created_at LIMIT 1")
+                    if admin:
+                        await notify_template(self.hub, admin["id"], "engine_down", {
+                            "engine": name,
+                            "detail": st["last_error"],
+                            "at": now(),
+                        })
         return out
 
     # ------------------------------------------------------------ alerts

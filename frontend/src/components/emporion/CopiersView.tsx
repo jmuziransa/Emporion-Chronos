@@ -201,12 +201,12 @@ export function CopiersView() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">Copiers</h2>
-          <p className="text-sm text-zinc-500">
+          <h2 className="text-lg font-semibold text-foreground">Copiers</h2>
+          <p className="text-sm text-muted-foreground">
             One master → many followers. 5 risk types, filters, symbol mapping, equity protection.
           </p>
         </div>
-        <Button onClick={() => setOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+        <Button onClick={() => setOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
           <Plus className="mr-1 h-4 w-4" /> New Copier
         </Button>
       </div>
@@ -218,11 +218,11 @@ export function CopiersView() {
       ) : (
         <div className="space-y-3">
           {copiers.map((c) => (
-            <div key={c.id} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+            <div key={c.id} className="rounded-xl border border-border bg-card/60 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-zinc-100">{c.name}</span>
+                    <span className="font-semibold text-foreground">{c.name}</span>
                     <StatusBadge status={c.status} />
                     {c.group_id && (
                       <span className="rounded-md border border-sky-500/30 bg-sky-500/10 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-sky-400">
@@ -230,15 +230,15 @@ export function CopiersView() {
                       </span>
                     )}
                   </div>
-                  <div className="mt-1 text-sm text-zinc-500">
-                    Master <span className="text-zinc-300">{c.master_label}</span> ({c.master_platform}) →{" "}
+                  <div className="mt-1 text-sm text-muted-foreground">
+                    Master <span className="text-foreground/80">{c.master_label}</span> ({c.master_platform}) →{" "}
                     {c.followers.length} follower{c.followers.length === 1 ? "" : "s"} ·{" "}
                     {RISK_TYPES.find((r) => r.value === c.risk_type)?.label}
-                    {c.reverse_mode && <span className="ml-1 text-amber-400">· REVERSE</span>}
+                    {c.reverse_mode && <span className="ml-1 text-warn">· REVERSE</span>}
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-2">
                     {c.followers.map((f) => (
-                      <span key={f.account_id} className="flex items-center gap-1 rounded-md border border-zinc-800 bg-zinc-950/60 px-2 py-0.5 text-xs text-zinc-400">
+                      <span key={f.account_id} className="flex items-center gap-1 rounded-md border border-border bg-background/60 px-2 py-0.5 text-xs text-muted-foreground">
                         <PlatformBadge platform={f.platform} /> {f.label}
                       </span>
                     ))}
@@ -247,29 +247,29 @@ export function CopiersView() {
                 <div className="flex flex-wrap items-center gap-2">
                   <div className="mr-2 flex gap-3 text-center font-mono text-xs">
                     <div>
-                      <div className="text-emerald-400">{c.stats?.confirmed ?? 0}</div>
-                      <div className="text-zinc-600">copied</div>
+                      <div className="text-up">{c.stats?.confirmed ?? 0}</div>
+                      <div className="text-muted-foreground/60">copied</div>
                     </div>
                     <div>
-                      <div className="text-amber-400">{c.stats?.sent ?? 0}</div>
-                      <div className="text-zinc-600">sent</div>
+                      <div className="text-warn">{c.stats?.sent ?? 0}</div>
+                      <div className="text-muted-foreground/60">sent</div>
                     </div>
                     <div>
-                      <div className="text-red-400">{c.stats?.failed ?? 0}</div>
-                      <div className="text-zinc-600">failed</div>
+                      <div className="text-down">{c.stats?.failed ?? 0}</div>
+                      <div className="text-muted-foreground/60">failed</div>
                     </div>
                   </div>
-                  <Button size="sm" variant="outline" className="border-zinc-800" onClick={() => toggleStatus(c)}>
+                  <Button size="sm" variant="outline" className="border-border" onClick={() => toggleStatus(c)}>
                     {c.status === "active" ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />}
                     {c.status === "active" ? "Pause" : "Resume"}
                   </Button>
-                  <Button size="sm" variant="outline" className="border-zinc-800" onClick={() => copyExisting(c)} title="Copy master's open trades now">
+                  <Button size="sm" variant="outline" className="border-border" onClick={() => copyExisting(c)} title="Copy master's open trades now">
                     <Zap className="mr-1 h-3.5 w-3.5" /> Copy existing
                   </Button>
-                  <Button size="sm" variant="outline" className="border-zinc-800" onClick={() => openLogs(c)}>
+                  <Button size="sm" variant="outline" className="border-border" onClick={() => openLogs(c)}>
                     <ScrollText className="mr-1 h-3.5 w-3.5" /> Logs
                   </Button>
-                  <Button size="sm" variant="ghost" className="text-zinc-500 hover:text-red-400" onClick={() => remove(c)}>
+                  <Button size="sm" variant="ghost" className="text-muted-foreground hover:text-down" onClick={() => remove(c)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -287,34 +287,34 @@ export function CopiersView() {
 
       {/* ---------- create dialog ---------- */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto border-zinc-800 bg-zinc-950 sm:max-w-2xl">
+        <DialogContent className="max-h-[85vh] overflow-y-auto border-border bg-background sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-zinc-100">New Copier</DialogTitle>
-            <DialogDescription className="text-zinc-500">
+            <DialogTitle className="text-foreground">New Copier</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
               Configure how trades flow from the master to every follower.
             </DialogDescription>
           </DialogHeader>
 
           <Tabs defaultValue="basic" className="w-full">
-            <TabsList className="bg-zinc-900">
-              <TabsTrigger value="basic" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">Basic</TabsTrigger>
-              <TabsTrigger value="risk" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">Risk & Sizing</TabsTrigger>
-              <TabsTrigger value="filters" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">Filters & Mapping</TabsTrigger>
-              <TabsTrigger value="guard" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">Protection</TabsTrigger>
+            <TabsList className="bg-card">
+              <TabsTrigger value="basic" className="data-[state=active]:bg-warn-soft data-[state=active]:text-warn">Basic</TabsTrigger>
+              <TabsTrigger value="risk" className="data-[state=active]:bg-warn-soft data-[state=active]:text-warn">Risk & Sizing</TabsTrigger>
+              <TabsTrigger value="filters" className="data-[state=active]:bg-warn-soft data-[state=active]:text-warn">Filters & Mapping</TabsTrigger>
+              <TabsTrigger value="guard" className="data-[state=active]:bg-warn-soft data-[state=active]:text-warn">Protection</TabsTrigger>
             </TabsList>
 
             <TabsContent value="basic" className="mt-4 space-y-4">
               <div className="space-y-2">
-                <Label className="text-zinc-300">Copier name</Label>
-                <Input className="border-zinc-800 bg-zinc-900" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Main Copier" />
+                <Label className="text-foreground/80">Copier name</Label>
+                <Input className="border-border bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Main Copier" />
               </div>
               <div className="space-y-2">
-                <Label className="text-zinc-300">Master account (source of trades)</Label>
+                <Label className="text-foreground/80">Master account (source of trades)</Label>
                 <Select value={form.master_account_id} onValueChange={(v) => setForm({ ...form, master_account_id: v })}>
-                  <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                  <SelectTrigger className="border-border bg-card">
                     <SelectValue placeholder="Choose master…" />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {accounts.map((a) => (
                       <SelectItem key={a.id} value={a.id}>
                         {a.label} ({a.platform})
@@ -324,15 +324,15 @@ export function CopiersView() {
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label className="text-zinc-300">Follower accounts (receive copies)</Label>
-                <div className="space-y-2 rounded-lg border border-zinc-800 bg-zinc-900/50 p-3">
+                <Label className="text-foreground/80">Follower accounts (receive copies)</Label>
+                <div className="space-y-2 rounded-lg border border-border bg-card/50 p-3">
                   {accounts.filter((a) => a.id !== form.master_account_id).length === 0 && (
-                    <p className="text-xs text-zinc-500">Bind more accounts to add followers.</p>
+                    <p className="text-xs text-muted-foreground">Bind more accounts to add followers.</p>
                   )}
                   {accounts
                     .filter((a) => a.id !== form.master_account_id)
                     .map((a) => (
-                      <label key={a.id} className="flex cursor-pointer items-center gap-2 text-sm text-zinc-300">
+                      <label key={a.id} className="flex cursor-pointer items-center gap-2 text-sm text-foreground/80">
                         <Checkbox
                           checked={form.followers.includes(a.id)}
                           onCheckedChange={(chk) =>
@@ -344,25 +344,25 @@ export function CopiersView() {
                             })
                           }
                         />
-                        {a.label} <span className="text-xs text-zinc-500">({a.platform} · equity {a.equity.toFixed(0)})</span>
+                        {a.label} <span className="text-xs text-muted-foreground">({a.platform} · equity {a.equity.toFixed(0)})</span>
                       </label>
                     ))}
                 </div>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2.5">
-                <span className="text-sm text-zinc-300">Reverse mode <span className="text-zinc-500">(copy buy as sell)</span></span>
+              <div className="flex items-center justify-between rounded-lg border border-border bg-card/50 px-3 py-2.5">
+                <span className="text-sm text-foreground/80">Reverse mode <span className="text-muted-foreground">(copy buy as sell)</span></span>
                 <Switch checked={form.reverse_mode} onCheckedChange={(v) => setForm({ ...form, reverse_mode: v })} />
               </div>
             </TabsContent>
 
             <TabsContent value="risk" className="mt-4 space-y-4">
               <div className="space-y-2">
-                <Label className="text-zinc-300">Risk type</Label>
+                <Label className="text-foreground/80">Risk type</Label>
                 <Select value={form.risk_type} onValueChange={(v) => setForm({ ...form, risk_type: v as RiskType })}>
-                  <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                  <SelectTrigger className="border-border bg-card">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {RISK_TYPES.map((r) => (
                       <SelectItem key={r.value} value={r.value}>
                         {r.label}
@@ -370,44 +370,44 @@ export function CopiersView() {
                     ))}
                   </SelectContent>
                 </Select>
-                <p className="text-xs text-zinc-500">{riskHint}</p>
+                <p className="text-xs text-muted-foreground">{riskHint}</p>
               </div>
               {form.risk_type === "fixed_lot" && (
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Fixed lot</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.01" value={form.lot} onChange={(e) => setForm({ ...form, lot: e.target.value })} />
+                  <Label className="text-foreground/80">Fixed lot</Label>
+                  <Input className="border-border bg-card" type="number" step="0.01" value={form.lot} onChange={(e) => setForm({ ...form, lot: e.target.value })} />
                 </div>
               )}
               {form.risk_type === "lot_multiplier" && (
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Multiplier (1.0 = 100%, 0.5 = 50%)</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.05" value={form.multiplier} onChange={(e) => setForm({ ...form, multiplier: e.target.value })} />
+                  <Label className="text-foreground/80">Multiplier (1.0 = 100%, 0.5 = 50%)</Label>
+                  <Input className="border-border bg-card" type="number" step="0.05" value={form.multiplier} onChange={(e) => setForm({ ...form, multiplier: e.target.value })} />
                 </div>
               )}
               {form.risk_type === "fixed_balance_multiplier" && (
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Balance per 1.0 lot</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" value={form.balance_per_lot} onChange={(e) => setForm({ ...form, balance_per_lot: e.target.value })} />
+                  <Label className="text-foreground/80">Balance per 1.0 lot</Label>
+                  <Input className="border-border bg-card" type="number" value={form.balance_per_lot} onChange={(e) => setForm({ ...form, balance_per_lot: e.target.value })} />
                 </div>
               )}
               {form.risk_type === "risk_percent" && (
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Risk % of follower equity (needs master SL)</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.25" value={form.risk_percent} onChange={(e) => setForm({ ...form, risk_percent: e.target.value })} />
+                  <Label className="text-foreground/80">Risk % of follower equity (needs master SL)</Label>
+                  <Input className="border-border bg-card" type="number" step="0.25" value={form.risk_percent} onChange={(e) => setForm({ ...form, risk_percent: e.target.value })} />
                 </div>
               )}
               <div className="grid grid-cols-3 gap-3">
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Min lot</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.01" value={form.min_lot} onChange={(e) => setForm({ ...form, min_lot: e.target.value })} />
+                  <Label className="text-foreground/80">Min lot</Label>
+                  <Input className="border-border bg-card" type="number" step="0.01" value={form.min_lot} onChange={(e) => setForm({ ...form, min_lot: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Max lot</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" value={form.max_lot} onChange={(e) => setForm({ ...form, max_lot: e.target.value })} />
+                  <Label className="text-foreground/80">Max lot</Label>
+                  <Input className="border-border bg-card" type="number" value={form.max_lot} onChange={(e) => setForm({ ...form, max_lot: e.target.value })} />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Max deviation</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" value={form.max_deviation} onChange={(e) => setForm({ ...form, max_deviation: e.target.value })} />
+                  <Label className="text-foreground/80">Max deviation</Label>
+                  <Input className="border-border bg-card" type="number" value={form.max_deviation} onChange={(e) => setForm({ ...form, max_deviation: e.target.value })} />
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
@@ -416,8 +416,8 @@ export function CopiersView() {
                   ["copy_tp", "Copy Take-Profit"],
                   ["copy_pending", "Copy pending orders"],
                 ].map(([key, label]) => (
-                  <div key={key} className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2.5">
-                    <span className="text-xs text-zinc-300">{label}</span>
+                  <div key={key} className="flex items-center justify-between rounded-lg border border-border bg-card/50 px-3 py-2.5">
+                    <span className="text-xs text-foreground/80">{label}</span>
                     <Switch
                       checked={Boolean(form[key as keyof typeof form])}
                       onCheckedChange={(v) => setForm({ ...form, [key]: v })}
@@ -429,12 +429,12 @@ export function CopiersView() {
 
             <TabsContent value="filters" className="mt-4 space-y-4">
               <div className="space-y-2">
-                <Label className="text-zinc-300">Symbol filter</Label>
+                <Label className="text-foreground/80">Symbol filter</Label>
                 <Select value={form.filter_mode} onValueChange={(v) => setForm({ ...form, filter_mode: v })}>
-                  <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                  <SelectTrigger className="border-border bg-card">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     <SelectItem value="all">Copy all symbols</SelectItem>
                     <SelectItem value="include">Only listed symbols</SelectItem>
                     <SelectItem value="exclude">Exclude listed symbols</SelectItem>
@@ -442,7 +442,7 @@ export function CopiersView() {
                 </Select>
                 {form.filter_mode !== "all" && (
                   <Input
-                    className="border-zinc-800 bg-zinc-900"
+                    className="border-border bg-card"
                     placeholder="EURUSD, XAUUSD, BTCUSD"
                     value={form.filter_list}
                     onChange={(e) => setForm({ ...form, filter_list: e.target.value })}
@@ -450,48 +450,48 @@ export function CopiersView() {
                 )}
               </div>
               <div className="space-y-2">
-                <Label className="text-zinc-300">Symbol mapping (JSON)</Label>
+                <Label className="text-foreground/80">Symbol mapping (JSON)</Label>
                 <Textarea
-                  className="border-zinc-800 bg-zinc-900 font-mono text-xs"
+                  className="border-border bg-card font-mono text-xs"
                   rows={3}
                   placeholder={'{"EURUSD.a": "EURUSD", "GOLD": "XAUUSD"}'}
                   value={form.symbol_map_json}
                   onChange={(e) => setForm({ ...form, symbol_map_json: e.target.value })}
                 />
-                <p className="text-xs text-zinc-500">Matching symbols sync automatically; map only the mismatches.</p>
+                <p className="text-xs text-muted-foreground">Matching symbols sync automatically; map only the mismatches.</p>
               </div>
               <div className="space-y-2">
-                <Label className="text-zinc-300">Trading hours — UTC (JSON)</Label>
+                <Label className="text-foreground/80">Trading hours — UTC (JSON)</Label>
                 <Textarea
-                  className="border-zinc-800 bg-zinc-900 font-mono text-xs"
+                  className="border-border bg-card font-mono text-xs"
                   rows={3}
                   placeholder='[{"days":[0,1,2,3,4],"from":"07:00","to":"20:00"}]'
                   value={form.hours_json}
                   onChange={(e) => setForm({ ...form, hours_json: e.target.value })}
                 />
-                <p className="text-xs text-zinc-500">Empty = copy 24/7. days: Mon=0 … Sun=6.</p>
+                <p className="text-xs text-muted-foreground">Empty = copy 24/7. days: Mon=0 … Sun=6.</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Custom comment</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" value={form.custom_comment} onChange={(e) => setForm({ ...form, custom_comment: e.target.value })} placeholder="EC-main" />
+                  <Label className="text-foreground/80">Custom comment</Label>
+                  <Input className="border-border bg-card" value={form.custom_comment} onChange={(e) => setForm({ ...form, custom_comment: e.target.value })} placeholder="EC-main" />
                 </div>
                 <div className="space-y-2">
-                  <Label className="text-zinc-300">Copy expiry (minutes, 0 = off)</Label>
-                  <Input className="border-zinc-800 bg-zinc-900" type="number" value={form.copy_expiry_min} onChange={(e) => setForm({ ...form, copy_expiry_min: e.target.value })} />
+                  <Label className="text-foreground/80">Copy expiry (minutes, 0 = off)</Label>
+                  <Input className="border-border bg-card" type="number" value={form.copy_expiry_min} onChange={(e) => setForm({ ...form, copy_expiry_min: e.target.value })} />
                 </div>
               </div>
-              <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2.5">
-                <span className="text-sm text-zinc-300">Strict close <span className="text-zinc-500">(always close follower legs when master closes)</span></span>
+              <div className="flex items-center justify-between rounded-lg border border-border bg-card/50 px-3 py-2.5">
+                <span className="text-sm text-foreground/80">Strict close <span className="text-muted-foreground">(always close follower legs when master closes)</span></span>
                 <Switch checked={form.strict_close} onCheckedChange={(v) => setForm({ ...form, strict_close: v })} />
               </div>
             </TabsContent>
 
             <TabsContent value="guard" className="mt-4 space-y-4">
-              <div className="flex items-center justify-between rounded-lg border border-zinc-800 bg-zinc-900/50 px-3 py-2.5">
+              <div className="flex items-center justify-between rounded-lg border border-border bg-card/50 px-3 py-2.5">
                 <div>
-                  <span className="text-sm text-zinc-300">Equity Protection</span>
-                  <p className="text-xs text-zinc-500">24/7 monitoring of every follower account</p>
+                  <span className="text-sm text-foreground/80">Equity Protection</span>
+                  <p className="text-xs text-muted-foreground">24/7 monitoring of every follower account</p>
                 </div>
                 <Switch checked={form.guard_enabled} onCheckedChange={(v) => setForm({ ...form, guard_enabled: v })} />
               </div>
@@ -499,21 +499,21 @@ export function CopiersView() {
                 <>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-2">
-                      <Label className="text-zinc-300">Min equity floor (account currency)</Label>
-                      <Input className="border-zinc-800 bg-zinc-900" type="number" value={form.guard_min_equity} onChange={(e) => setForm({ ...form, guard_min_equity: e.target.value })} />
+                      <Label className="text-foreground/80">Min equity floor (account currency)</Label>
+                      <Input className="border-border bg-card" type="number" value={form.guard_min_equity} onChange={(e) => setForm({ ...form, guard_min_equity: e.target.value })} />
                     </div>
                     <div className="space-y-2">
-                      <Label className="text-zinc-300">Max daily loss %</Label>
-                      <Input className="border-zinc-800 bg-zinc-900" type="number" value={form.guard_max_daily_loss} onChange={(e) => setForm({ ...form, guard_max_daily_loss: e.target.value })} />
+                      <Label className="text-foreground/80">Max daily loss %</Label>
+                      <Input className="border-border bg-card" type="number" value={form.guard_max_daily_loss} onChange={(e) => setForm({ ...form, guard_max_daily_loss: e.target.value })} />
                     </div>
                   </div>
                   <div className="space-y-2">
-                    <Label className="text-zinc-300">On breach</Label>
+                    <Label className="text-foreground/80">On breach</Label>
                     <Select value={form.guard_action} onValueChange={(v) => setForm({ ...form, guard_action: v })}>
-                      <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                      <SelectTrigger className="border-border bg-card">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent className="border-zinc-800 bg-zinc-950">
+                      <SelectContent className="border-border bg-background">
                         <SelectItem value="close_all_and_pause">Close all positions & pause copier</SelectItem>
                         <SelectItem value="close_all">Close all positions</SelectItem>
                         <SelectItem value="pause">Pause copier</SelectItem>
@@ -526,10 +526,10 @@ export function CopiersView() {
           </Tabs>
 
           <DialogFooter>
-            <Button variant="outline" className="border-zinc-800" onClick={() => setOpen(false)}>
+            <Button variant="outline" className="border-border" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={create} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               <Copy className="mr-1 h-4 w-4" /> {busy ? "Creating…" : "Create & Activate"}
             </Button>
           </DialogFooter>
@@ -538,25 +538,25 @@ export function CopiersView() {
 
       {/* ---------- logs dialog ---------- */}
       <Dialog open={!!logsFor} onOpenChange={(o) => !o && setLogsFor(null)}>
-        <DialogContent className="max-h-[80vh] border-zinc-800 bg-zinc-950 sm:max-w-2xl">
+        <DialogContent className="max-h-[80vh] border-border bg-background sm:max-w-2xl">
           <DialogHeader>
-            <DialogTitle className="text-zinc-100">Copier Logs — {logsFor?.name}</DialogTitle>
-            <DialogDescription className="text-zinc-500">
+            <DialogTitle className="text-foreground">Copier Logs — {logsFor?.name}</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
               Every copy action, skip reason and failure, newest first.
             </DialogDescription>
           </DialogHeader>
-          <ScrollArea className="h-96 rounded-lg border border-zinc-800">
-            <div className="divide-y divide-zinc-800/60">
-              {logs === null && <div className="p-4 text-sm text-zinc-500">Loading…</div>}
-              {logs?.length === 0 && <div className="p-4 text-sm text-zinc-500">No activity yet.</div>}
+          <ScrollArea className="h-96 rounded-lg border border-border">
+            <div className="divide-y divide-border/60">
+              {logs === null && <div className="p-4 text-sm text-muted-foreground">Loading…</div>}
+              {logs?.length === 0 && <div className="p-4 text-sm text-muted-foreground">No activity yet.</div>}
               {logs?.map((l) => (
                 <div key={l.id} className="flex items-start gap-3 px-4 py-2.5">
                   <StatusBadge status={l.status} />
                   <div className="min-w-0 flex-1">
-                    <div className="text-xs font-medium text-zinc-300">{l.action}</div>
-                    <div className="truncate text-xs text-zinc-500">{l.detail}</div>
+                    <div className="text-xs font-medium text-foreground/80">{l.action}</div>
+                    <div className="truncate text-xs text-muted-foreground">{l.detail}</div>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] text-zinc-600">
+                  <span className="shrink-0 font-mono text-[10px] text-muted-foreground/60">
                     {new Date(l.created_at).toLocaleTimeString()}
                   </span>
                 </div>

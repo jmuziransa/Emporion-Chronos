@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 
 import pandas as pd
 
+from ..core.pausing import engine_paused
 from ...database import Database, now
 from ...events import EventBus
 from . import altdata, feeds, storage
@@ -161,7 +162,8 @@ class DataEngine:
     async def _run(self, interval: float) -> None:
         while not self._stop.is_set():
             try:
-                await self.run_cycle()
+                if not engine_paused(self.db, self.name):
+                    await self.run_cycle()
             except Exception as exc:  # noqa: BLE001 — keep the loop alive
                 self.last_error = f"{type(exc).__name__}: {exc}"
             try:

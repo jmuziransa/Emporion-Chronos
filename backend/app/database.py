@@ -330,6 +330,11 @@ def _migrate(conn: sqlite3.Connection) -> None:
     cols = {r[1] for r in conn.execute("PRAGMA table_info(copiers)")}
     if cols and "group_id" not in cols:
         conn.execute("ALTER TABLE copiers ADD COLUMN group_id TEXT")
+    # 004: link filled orders to their position (idempotent replay lookup)
+    ocols = {r[1] for r in conn.execute("PRAGMA table_info(orders)")}
+    add_004 = bool(ocols and "position_id" not in ocols)
+    if add_004:
+        conn.execute("ALTER TABLE orders ADD COLUMN position_id TEXT")
     conn.execute(
         "CREATE TABLE IF NOT EXISTS schema_migrations ("
         "  id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT UNIQUE NOT NULL,"
@@ -338,6 +343,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "INSERT OR IGNORE INTO schema_migrations(name, applied_at) VALUES(?,?)",
         [("001_initial_schema", now()), ("002_groups_strategies_smart_orders", now())],
     )
+    if add_004:
+        conn.execute(
+            "INSERT OR IGNORE INTO schema_migrations(name, applied_at) "
+            "VALUES('004_orders_position_link', ?)", (now(),))
     # v3: apply every numbered migration file under backend/db/migrations once
     mig_dir = _DB_DIR / "migrations"
     if mig_dir.is_dir():

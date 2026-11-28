@@ -127,14 +127,14 @@ function CategoryCard({
   return (
     <Link
       href={route}
-      className="group rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 transition hover:border-amber-500/40 hover:bg-zinc-900"
+      className="group rounded-xl border border-border bg-card/60 p-4 transition hover:border-amber-500/40 hover:bg-card"
     >
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <span className="text-amber-400">{icon}</span>
-          <span className="text-sm font-semibold text-zinc-200">{title}</span>
+          <span className="text-warn">{icon}</span>
+          <span className="text-sm font-semibold text-foreground/90">{title}</span>
         </div>
-        <span className="text-xs text-zinc-600 transition group-hover:translate-x-0.5 group-hover:text-amber-400">
+        <span className="text-xs text-muted-foreground/60 transition group-hover:translate-x-0.5 group-hover:text-warn">
           →
         </span>
       </div>
@@ -154,13 +154,13 @@ function StatLine({
 }) {
   return (
     <div className="flex items-center justify-between text-xs">
-      <span className="text-zinc-500">{label}</span>
+      <span className="text-muted-foreground">{label}</span>
       <span
         className={cn(
           "font-mono tabular-nums",
-          tone === "up" && "text-emerald-400",
-          tone === "down" && "text-red-400",
-          !tone && "text-zinc-200"
+          tone === "up" && "text-up",
+          tone === "down" && "text-down",
+          !tone && "text-foreground/90"
         )}
       >
         {value}
@@ -170,14 +170,14 @@ function StatLine({
 }
 
 const SEV_STYLE: Record<string, string> = {
-  critical: "bg-red-500/10 text-red-400 border-red-500/30",
-  error: "bg-red-500/10 text-red-400 border-red-500/30",
-  high: "bg-red-500/10 text-red-400 border-red-500/30",
-  warning: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  warn: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-  medium: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+  critical: "bg-down-soft text-down border-down/30",
+  error: "bg-down-soft text-down border-down/30",
+  high: "bg-down-soft text-down border-down/30",
+  warning: "bg-warn-soft text-warn border-warn/30",
+  warn: "bg-warn-soft text-warn border-warn/30",
+  medium: "bg-warn-soft text-warn border-warn/30",
   info: "bg-sky-500/10 text-sky-400 border-sky-500/30",
-  low: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
+  low: "bg-zinc-500/10 text-muted-foreground border-zinc-500/30",
 };
 
 function severityClass(sev: string): string {
@@ -187,10 +187,10 @@ function severityClass(sev: string): string {
 function EngineChip({ engine }: { engine: EngineState }) {
   const s = (engine.state || "").toLowerCase();
   const tone = ["error", "failed", "degraded", "crashed"].includes(s)
-    ? "border-red-500/30 bg-red-500/10 text-red-400"
+    ? "border-down/30 bg-down-soft text-down"
     : s === "running"
-      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-      : "border-zinc-600/40 bg-zinc-500/10 text-zinc-400";
+      ? "border-up/30 bg-up-soft text-up"
+      : "border-input/40 bg-zinc-500/10 text-muted-foreground";
   const dot = tone.includes("red")
     ? "bg-red-400"
     : tone.includes("emerald")
@@ -205,7 +205,7 @@ function EngineChip({ engine }: { engine: EngineState }) {
     >
       <span className={cn("h-1.5 w-1.5 rounded-full", dot)} />
       {engine.name}
-      <span className="text-zinc-500">· {engine.state}</span>
+      <span className="text-muted-foreground">· {engine.state}</span>
     </span>
   );
 }
@@ -248,10 +248,10 @@ export function OverviewView() {
       <div className="space-y-6">
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
           {Array.from({ length: 6 }).map((_, i) => (
-            <div key={i} className="h-28 animate-pulse rounded-xl bg-zinc-900/60" />
+            <div key={i} className="h-28 animate-pulse rounded-xl bg-card/60" />
           ))}
         </div>
-        <div className="h-72 animate-pulse rounded-xl bg-zinc-900/60" />
+        <div className="h-72 animate-pulse rounded-xl bg-card/60" />
         <SkeletonRows rows={4} />
       </div>
     );
@@ -275,7 +275,7 @@ export function OverviewView() {
         <div>
           <Button
             variant="outline"
-            className="border-zinc-700"
+            className="border-input"
             onClick={() => {
               setLoading(true);
               setReloadKey((k) => k + 1);
@@ -302,7 +302,7 @@ export function OverviewView() {
         icon={<LayoutDashboard className="h-5 w-5" />}
         action={
           updatedAt ? (
-            <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-500">
+            <span className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground">
               auto-refresh 15s · updated {updatedAt.toLocaleTimeString()}
             </span>
           ) : undefined
@@ -310,7 +310,7 @@ export function OverviewView() {
       />
 
       {error && (
-        <Alert className="border-amber-500/30 bg-amber-500/5 text-amber-300">
+        <Alert className="border-warn/30 bg-amber-500/5 text-warn">
           <RefreshCw className="h-4 w-4" />
           <AlertTitle>Live refresh in progress</AlertTitle>
           <AlertDescription>{error}</AlertDescription>
@@ -339,8 +339,8 @@ export function OverviewView() {
       </div>
 
       {/* equity curve */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-        <h3 className="mb-3 text-sm font-semibold text-zinc-200">Equity Curve — Portfolio</h3>
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <h3 className="mb-3 text-sm font-semibold text-foreground/90">Equity Curve — Portfolio</h3>
         {curve.length >= 2 ? (
           <EquityChart points={curve} height={264} />
         ) : (
@@ -414,10 +414,10 @@ export function OverviewView() {
 
       {/* alerts + engines */}
       <div className="grid gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 lg:col-span-2">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <Bell className="h-4 w-4 text-amber-400" /> Alerts
-            <span className="rounded bg-zinc-800 px-1.5 py-0.5 text-xs text-zinc-400">{alerts.length}</span>
+        <div className="rounded-xl border border-border bg-card/60 p-4 lg:col-span-2">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+            <Bell className="h-4 w-4 text-warn" /> Alerts
+            <span className="rounded bg-accent px-1.5 py-0.5 text-xs text-muted-foreground">{alerts.length}</span>
           </h3>
           {alerts.length === 0 ? (
             <EmptyState title="All clear — no alerts" hint="Risk and monitoring engines post alerts here." />
@@ -426,7 +426,7 @@ export function OverviewView() {
               {alerts.slice(0, 10).map((a) => (
                 <div
                   key={a.id}
-                  className="flex items-start gap-3 rounded-lg border border-zinc-800 bg-zinc-950/50 px-3 py-2"
+                  className="flex items-start gap-3 rounded-lg border border-border bg-background/50 px-3 py-2"
                 >
                   <span
                     className={cn(
@@ -436,8 +436,8 @@ export function OverviewView() {
                   >
                     {a.severity}
                   </span>
-                  <p className="flex-1 text-sm text-zinc-300">{a.message}</p>
-                  <span className="shrink-0 text-xs text-zinc-600">
+                  <p className="flex-1 text-sm text-foreground/80">{a.message}</p>
+                  <span className="shrink-0 text-xs text-muted-foreground/60">
                     {new Date(a.created_at).toLocaleTimeString()}
                   </span>
                 </div>
@@ -446,9 +446,9 @@ export function OverviewView() {
           )}
         </div>
 
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <h3 className="mb-3 text-sm font-semibold text-zinc-200">
-            Engines <span className="ml-1 text-xs font-normal text-zinc-500">{engines.length} registered</span>
+        <div className="rounded-xl border border-border bg-card/60 p-4">
+          <h3 className="mb-3 text-sm font-semibold text-foreground/90">
+            Engines <span className="ml-1 text-xs font-normal text-muted-foreground">{engines.length} registered</span>
           </h3>
           {engines.length === 0 ? (
             <EmptyState title="No engines reporting" hint="Engine states appear once the hub boots." />

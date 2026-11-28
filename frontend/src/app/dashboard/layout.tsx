@@ -121,9 +121,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!booted) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-zinc-950">
-        <div className="flex items-center gap-3 text-zinc-500">
-          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-amber-400" />
+      <div className="flex min-h-screen items-center justify-center bg-background">
+        <div className="flex items-center gap-3 text-muted-foreground">
+          <span className="h-2.5 w-2.5 animate-pulse rounded-full bg-primary" />
           <span className="text-sm">Emporion Chronos — connecting…</span>
         </div>
       </div>
@@ -132,7 +132,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   if (!user) {
     return (
-      <div className="min-h-screen bg-zinc-950">
+      <div className="min-h-screen bg-background">
         <AuthPanel />
       </div>
     );
@@ -148,8 +148,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         className={cn(
           "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
           active
-            ? "bg-amber-500/10 text-amber-300 ring-1 ring-amber-500/30"
-            : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+            ? "bg-warn-soft text-warn ring-1 ring-ring"
+            : "text-muted-foreground hover:bg-card hover:text-foreground/90"
         )}
       >
         {n.icon} {n.label}
@@ -158,23 +158,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
 
   return (
-    <div className="flex min-h-screen bg-zinc-950 text-zinc-100">
+    <div className="flex min-h-screen bg-background text-foreground">
       {/* sidebar */}
-      <aside className="hidden w-60 shrink-0 flex-col border-r border-zinc-800/60 bg-zinc-950 md:flex">
+      <aside className="hidden w-60 shrink-0 flex-col border-r border-border bg-background md:flex">
         <Link href="/" className="flex items-center gap-2 px-5 py-5">
-          <Clock3 className="h-6 w-6 text-amber-400" />
+          <Clock3 className="h-6 w-6 text-warn" />
           <div className="leading-tight">
             <div className="text-sm font-bold tracking-tight">
-              Emporion <span className="text-amber-400">Chronos</span>
+              Emporion <span className="text-warn">Chronos</span>
             </div>
-            <div className="text-[10px] uppercase tracking-widest text-zinc-600">universal trading platform</div>
+            <div className="text-[10px] uppercase tracking-widest text-muted-foreground/60">universal trading platform</div>
           </div>
         </Link>
 
         <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4">
           {NAV_SECTIONS.map((section) => (
-            <div key={section.title} className="space-y-1">
-              <div className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-600">
+            <div key={section.title} className="space-y-0.5">
+              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground/60 first:pt-0">
                 {section.title}
               </div>
               {section.items
@@ -186,12 +186,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           ))}
         </nav>
 
-        <div className="border-t border-zinc-800/60 p-4">
+        <div className="border-t border-border p-4">
           <a
             href="/api/proxy/health"
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 text-xs text-zinc-600 hover:text-zinc-400"
+            className="flex items-center gap-1.5 text-xs text-muted-foreground/60 hover:text-muted-foreground"
           >
             <ExternalLink className="h-3 w-3" /> API health
           </a>
@@ -200,30 +200,30 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
       {/* main */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-zinc-800/60 bg-zinc-950/80 px-6 py-3 backdrop-blur">
+        <header className="flex items-center justify-between border-b border-border bg-background/80 px-6 py-3 backdrop-blur">
           <div className="flex items-center gap-3 md:hidden">
-            <Clock3 className="h-5 w-5 text-amber-400" />
+            <Clock3 className="h-5 w-5 text-warn" />
             <span className="text-sm font-bold">Emporion Chronos</span>
           </div>
           <div className="hidden md:block" />
           <div className="flex items-center gap-3">
-            <span className="hidden rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-500 sm:block">
+            <span className="hidden rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground sm:block">
               {user?.role}
             </span>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-9 w-9 rounded-full p-0">
                   <Avatar className="h-9 w-9">
-                    <AvatarFallback className="bg-amber-500/15 text-xs font-semibold text-amber-300">
+                    <AvatarFallback className="bg-warn-soft text-xs font-semibold text-warn">
                       {initials}
                     </AvatarFallback>
                   </Avatar>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="border-zinc-800 bg-zinc-950">
+              <DropdownMenuContent align="end" className="border-border bg-background">
                 <DropdownMenuLabel>{user?.email}</DropdownMenuLabel>
-                <DropdownMenuSeparator className="bg-zinc-800" />
-                <DropdownMenuItem onClick={logout} className="text-red-400 focus:text-red-300">
+                <DropdownMenuSeparator className="bg-accent" />
+                <DropdownMenuItem onClick={logout} className="text-down focus:text-red-300">
                   <LogOut className="mr-2 h-4 w-4" /> Sign out
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -232,7 +232,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </header>
 
         {/* mobile nav */}
-        <div className="flex gap-1 overflow-x-auto border-b border-zinc-800/60 px-3 py-2 md:hidden">
+        <div className="flex gap-1 overflow-x-auto border-b border-border px-3 py-2 md:hidden">
           {NAV.filter((n) => !n.adminOnly || user?.role === "admin").map((n) => {
             const active = pathname === n.href;
             return (
@@ -241,7 +241,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 href={n.href}
                 className={cn(
                   "flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium",
-                  active ? "bg-amber-500/10 text-amber-300" : "text-zinc-400"
+                  active ? "bg-warn-soft text-warn" : "text-muted-foreground"
                 )}
               >
                 {n.icon} {n.label}

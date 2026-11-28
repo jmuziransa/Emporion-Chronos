@@ -30,14 +30,15 @@ async def place_order(body: OrderIn,
                       user: Annotated[dict, Depends(get_current_user)],
                       db: Annotated[Database, Depends(get_db)],
                       bus: Annotated[EventBus, Depends(get_bus)],
-                      brokers: Annotated[dict, Depends(get_brokers)]):
+                      brokers: Annotated[dict, Depends(get_brokers)],
+                      engines: Annotated[EngineHub, Depends(get_engines)]):
     try:
         result = await trading.place_order(
             db, bus, brokers, user["id"], body.account_id,
             symbol=body.symbol, side=body.side, volume=body.volume,
             order_type=body.order_type, price=body.price, sl=body.sl, tp=body.tp,
             deviation=body.deviation, comment=body.comment,
-            client_order_id=body.client_order_id, source="manual",
+            client_order_id=body.client_order_id, source="manual", hub=engines,
         )
     except trading.TradingError as exc:
         raise HTTPException(exc.status, str(exc))

@@ -209,15 +209,15 @@ export function AutomationsView() {
   return (
     <div className="space-y-6">
       <Toolbar title="Automations" subtitle="If-this-then-that rules over live platform metrics.">
-        <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+        <Button onClick={() => setCreateOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
           <Plus className="mr-2 h-4 w-4" /> New rule
         </Button>
       </Toolbar>
 
       {/* rules */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-        <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Zap className="h-4 w-4 text-amber-400" /> Rules
+      <div className="rounded-xl border border-border bg-card/60 p-5">
+        <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Zap className="h-4 w-4 text-warn" /> Rules
         </h3>
         {rules === null ? (
           <SkeletonRows rows={4} />
@@ -233,11 +233,11 @@ export function AutomationsView() {
               return (
                 <div
                   key={r.id}
-                  className="flex flex-wrap items-center gap-3 rounded-lg border border-zinc-800 bg-zinc-950 px-4 py-3"
+                  className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background px-4 py-3"
                 >
                   <div className="min-w-40 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="text-sm font-medium text-zinc-100">{r.name}</span>
+                      <span className="text-sm font-medium text-foreground">{r.name}</span>
                       <StatusBadge status={r.enabled ? "active" : "paused"} />
                     </div>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">
@@ -245,15 +245,15 @@ export function AutomationsView() {
                         {r.trigger?.metric ?? "?"} {r.trigger?.op ?? "?"} {String(r.trigger?.value ?? "?")}
                       </MonoChip>
                       {(r.actions ?? []).map((a, i) => (
-                        <Badge key={i} variant="outline" className="border-zinc-700 text-[10px] text-zinc-300">
+                        <Badge key={i} variant="outline" className="border-input text-[10px] text-foreground/80">
                           {actionLabel(a)}
                         </Badge>
                       ))}
                     </div>
                   </div>
-                  <div className="text-right text-xs text-zinc-500">
+                  <div className="text-right text-xs text-muted-foreground">
                     <div>last run</div>
-                    <div className="font-mono text-zinc-400">{r.last_run ? fmtTime(r.last_run) : "never"}</div>
+                    <div className="font-mono text-muted-foreground">{r.last_run ? fmtTime(r.last_run) : "never"}</div>
                   </div>
                   <div className="flex items-center gap-2">
                     <Popover>
@@ -261,48 +261,48 @@ export function AutomationsView() {
                         <Button
                           size="sm"
                           variant="outline"
-                          className="h-8 border-zinc-800 bg-zinc-900"
+                          className="h-8 border-border bg-card"
                           onClick={() => testRule(r)}
                         >
-                          <FlaskConical className="mr-1 h-3.5 w-3.5 text-amber-400" /> Test
+                          <FlaskConical className="mr-1 h-3.5 w-3.5 text-warn" /> Test
                         </Button>
                       </PopoverTrigger>
-                      <PopoverContent className="w-80 border-zinc-800 bg-zinc-950" align="end">
+                      <PopoverContent className="w-80 border-border bg-background" align="end">
                         {test === "loading" ? (
-                          <div className="flex items-center gap-2 text-sm text-zinc-400">
+                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
                             <Loader2 className="h-4 w-4 animate-spin" /> evaluating rule…
                           </div>
                         ) : test ? (
                           <div className="space-y-3">
                             <div className="flex items-center justify-between">
-                              <span className="text-xs font-semibold uppercase tracking-wider text-zinc-500">
+                              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 Dry run
                               </span>
                               {test.triggered ? (
-                                <Badge className="bg-emerald-500/15 text-emerald-400" variant="outline">
+                                <Badge className="bg-up-soft text-up" variant="outline">
                                   would trigger
                                 </Badge>
                               ) : (
-                                <Badge variant="outline" className="border-zinc-700 text-zinc-400">
+                                <Badge variant="outline" className="border-input text-muted-foreground">
                                   not triggered
                                 </Badge>
                               )}
                             </div>
-                            <div className="space-y-1 rounded-lg border border-zinc-800 bg-black/30 p-2 font-mono text-[11px] text-zinc-400">
+                            <div className="space-y-1 rounded-lg border border-border bg-black/30 p-2 font-mono text-[11px] text-muted-foreground">
                               {Object.entries(test.metrics ?? {}).slice(0, 6).map(([k, v]) => (
                                 <div key={k} className="flex justify-between gap-2">
-                                  <span className="text-zinc-500">{k}</span>
+                                  <span className="text-muted-foreground">{k}</span>
                                   <span>{String(v)}</span>
                                 </div>
                               ))}
                               {Object.keys(test.metrics ?? {}).length === 0 && (
-                                <span className="text-zinc-600">no metrics</span>
+                                <span className="text-muted-foreground/60">no metrics</span>
                               )}
                             </div>
                             {(test.would_do ?? []).length > 0 && (
                               <div className="flex flex-wrap gap-1">
                                 {test.would_do.map((w, i) => (
-                                  <MonoChip key={i} className="border-amber-500/30 text-amber-300">
+                                  <MonoChip key={i} className="border-warn/30 text-warn">
                                     {w}
                                   </MonoChip>
                                 ))}
@@ -310,7 +310,7 @@ export function AutomationsView() {
                             )}
                           </div>
                         ) : (
-                          <div className="text-sm text-zinc-500">click Test to evaluate</div>
+                          <div className="text-sm text-muted-foreground">click Test to evaluate</div>
                         )}
                       </PopoverContent>
                     </Popover>
@@ -320,7 +320,7 @@ export function AutomationsView() {
                       variant="outline"
                       disabled={busy}
                       onClick={() => setDeleting(r)}
-                      className="h-8 border-zinc-800 bg-zinc-900 text-red-400 hover:bg-zinc-800 hover:text-red-300"
+                      className="h-8 border-border bg-card text-down hover:bg-accent hover:text-red-300"
                       aria-label={`delete ${r.name}`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -334,9 +334,9 @@ export function AutomationsView() {
       </div>
 
       {/* runs history */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-        <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Play className="h-4 w-4 text-amber-400" /> Run History
+      <div className="rounded-xl border border-border bg-card/60 p-5">
+        <h3 className="mb-4 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Play className="h-4 w-4 text-warn" /> Run History
         </h3>
         {runs === null ? (
           <SkeletonRows rows={4} />
@@ -346,7 +346,7 @@ export function AutomationsView() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
                   <th className="px-2 py-2">Time</th>
                   <th className="px-2 py-2">Rule</th>
                   <th className="px-2 py-2">Triggered</th>
@@ -354,30 +354,30 @@ export function AutomationsView() {
                   <th className="px-2 py-2">Detail</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-zinc-800/60">
+              <tbody className="divide-y divide-border/60">
                 {runs.slice(0, 20).map((r) => (
-                  <tr key={r.id} className="text-zinc-300">
-                    <td className="whitespace-nowrap px-2 py-2 font-mono text-xs text-zinc-500">
+                  <tr key={r.id} className="text-foreground/80">
+                    <td className="whitespace-nowrap px-2 py-2 font-mono text-xs text-muted-foreground">
                       {r.created_at ? fmtTime(r.created_at) : "—"}
                     </td>
-                    <td className="px-2 py-2 text-zinc-200">{ruleName(r)}</td>
+                    <td className="px-2 py-2 text-foreground/90">{ruleName(r)}</td>
                     <td className="px-2 py-2">
                       <StatusBadge status={r.triggered ? "filled" : "skipped"} />
                     </td>
                     <td className="px-2 py-2">
                       <div className="flex flex-wrap gap-1">
                         {(r.actions_taken ?? []).length === 0 ? (
-                          <span className="text-xs text-zinc-600">—</span>
+                          <span className="text-xs text-muted-foreground/60">—</span>
                         ) : (
                           r.actions_taken.map((a, i) => (
-                            <Badge key={i} variant="outline" className="border-zinc-700 text-[10px] text-zinc-300">
+                            <Badge key={i} variant="outline" className="border-input text-[10px] text-foreground/80">
                               {a}
                             </Badge>
                           ))
                         )}
                       </div>
                     </td>
-                    <td className="max-w-64 truncate px-2 py-2 text-xs text-zinc-500" title={r.detail ?? ""}>
+                    <td className="max-w-64 truncate px-2 py-2 text-xs text-muted-foreground" title={r.detail ?? ""}>
                       {r.detail ?? "—"}
                     </td>
                   </tr>
@@ -390,7 +390,7 @@ export function AutomationsView() {
 
       {/* delete confirm */}
       <AlertDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)}>
-        <AlertDialogContent className="border-zinc-800 bg-zinc-950">
+        <AlertDialogContent className="border-border bg-background">
           <AlertDialogHeader>
             <AlertDialogTitle>Delete “{deleting?.name}”?</AlertDialogTitle>
             <AlertDialogDescription>
@@ -398,7 +398,7 @@ export function AutomationsView() {
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel className="border-zinc-800 bg-zinc-900">Cancel</AlertDialogCancel>
+            <AlertDialogCancel className="border-border bg-card">Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={doDelete} className="bg-red-600 text-white hover:bg-red-500">
               Delete rule
             </AlertDialogAction>
@@ -408,28 +408,28 @@ export function AutomationsView() {
 
       {/* create dialog */}
       <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="max-h-[85vh] overflow-y-auto border-zinc-800 bg-zinc-950 sm:max-w-lg">
+        <DialogContent className="max-h-[85vh] overflow-y-auto border-border bg-background sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>New automation rule</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-400">Name</Label>
+              <Label className="text-xs text-muted-foreground">Name</Label>
               <Input
                 value={draft.name}
                 onChange={(e) => setDraft({ ...draft, name: e.target.value })}
                 placeholder="Circuit breaker — 5% daily drawdown"
-                className="border-zinc-800 bg-zinc-950 text-sm"
+                className="border-border bg-background text-sm"
               />
             </div>
             <div className="grid grid-cols-[1fr_80px_100px] gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs text-zinc-400">When metric</Label>
+                <Label className="text-xs text-muted-foreground">When metric</Label>
                 <Select value={draft.metric} onValueChange={(v) => setDraft({ ...draft, metric: v })}>
-                  <SelectTrigger className="border-zinc-800 bg-zinc-950 font-mono text-xs">
+                  <SelectTrigger className="border-border bg-background font-mono text-xs">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {METRICS.map((m) => (
                       <SelectItem key={m.value} value={m.value} className="font-mono text-xs">
                         {m.label}
@@ -439,12 +439,12 @@ export function AutomationsView() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-zinc-400">Op</Label>
+                <Label className="text-xs text-muted-foreground">Op</Label>
                 <Select value={draft.op} onValueChange={(v) => setDraft({ ...draft, op: v })}>
-                  <SelectTrigger className="border-zinc-800 bg-zinc-950 font-mono text-xs">
+                  <SelectTrigger className="border-border bg-background font-mono text-xs">
                     <SelectValue />
                   </SelectTrigger>
-                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                  <SelectContent className="border-border bg-background">
                     {OPS.map((o) => (
                       <SelectItem key={o} value={o} className="font-mono text-xs">
                         {o}
@@ -454,25 +454,25 @@ export function AutomationsView() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs text-zinc-400">Value</Label>
+                <Label className="text-xs text-muted-foreground">Value</Label>
                 <Input
                   value={draft.value}
                   onChange={(e) => setDraft({ ...draft, value: e.target.value })}
-                  className="border-zinc-800 bg-zinc-950 font-mono text-xs"
+                  className="border-border bg-background font-mono text-xs"
                 />
               </div>
             </div>
             <div className="space-y-2">
-              <Label className="text-xs text-zinc-400">Then do</Label>
+              <Label className="text-xs text-muted-foreground">Then do</Label>
               {ACTIONS.map((a) => (
-                <div key={a.type} className="rounded-lg border border-zinc-800 bg-zinc-950 p-3">
+                <div key={a.type} className="rounded-lg border border-border bg-background p-3">
                   <div className="flex items-center gap-2">
                     <Checkbox
                       id={`act-${a.type}`}
                       checked={Boolean(checkedActions[a.type])}
                       onCheckedChange={(v) => setCheckedActions({ ...checkedActions, [a.type]: Boolean(v) })}
                     />
-                    <Label htmlFor={`act-${a.type}`} className="cursor-pointer text-sm text-zinc-300">
+                    <Label htmlFor={`act-${a.type}`} className="cursor-pointer text-sm text-foreground/80">
                       {a.label}
                     </Label>
                   </div>
@@ -481,28 +481,28 @@ export function AutomationsView() {
                       value={actionParams[a.type] ?? ""}
                       onChange={(e) => setActionParams({ ...actionParams, [a.type]: e.target.value })}
                       placeholder={a.paramHint}
-                      className="mt-2 border-zinc-800 bg-zinc-950 font-mono text-xs"
+                      className="mt-2 border-border bg-background font-mono text-xs"
                     />
                   )}
                 </div>
               ))}
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-400">Cooldown (seconds between fires)</Label>
+              <Label className="text-xs text-muted-foreground">Cooldown (seconds between fires)</Label>
               <Input
                 type="number"
                 min="0"
                 value={draft.cooldown}
                 onChange={(e) => setDraft({ ...draft, cooldown: e.target.value })}
-                className="border-zinc-800 bg-zinc-950 font-mono text-sm"
+                className="border-border bg-background font-mono text-sm"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)} className="border-zinc-800 bg-zinc-900">
+            <Button variant="outline" onClick={() => setCreateOpen(false)} className="border-border bg-card">
               Cancel
             </Button>
-            <Button onClick={doCreate} disabled={creating} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={doCreate} disabled={creating} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               {creating ? "Creating…" : "Create rule"}
             </Button>
           </DialogFooter>

@@ -178,7 +178,7 @@ export function AnalyticsView() {
   };
 
   const rTone = (r: number | null) =>
-    r == null ? "text-zinc-500" : r > 0 ? "text-emerald-400" : r < 0 ? "text-red-400" : "text-zinc-400";
+    r == null ? "text-muted-foreground" : r > 0 ? "text-up" : r < 0 ? "text-down" : "text-muted-foreground";
 
   return (
     <div className="space-y-6">
@@ -191,7 +191,7 @@ export function AnalyticsView() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {overview === null ? (
           Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-24 animate-pulse rounded-xl bg-zinc-900/60" />
+            <div key={i} className="h-24 animate-pulse rounded-xl bg-card/60" />
           ))
         ) : (
           <>
@@ -224,9 +224,9 @@ export function AnalyticsView() {
 
       {/* equity + drawdown */}
       <div className="grid gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <LineChart className="h-4 w-4 text-amber-400" /> Equity Curve
+        <div className="rounded-xl border border-border bg-card/60 p-5">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+            <LineChart className="h-4 w-4 text-warn" /> Equity Curve
           </h3>
           {points === null ? (
             <SkeletonRows rows={4} />
@@ -242,9 +242,9 @@ export function AnalyticsView() {
             <EmptyState title="Not enough equity history yet" hint="Snapshots build as accounts sync" />
           )}
         </div>
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-            <TrendingDown className="h-4 w-4 text-amber-400" /> Drawdown
+        <div className="rounded-xl border border-border bg-card/60 p-5">
+          <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+            <TrendingDown className="h-4 w-4 text-warn" /> Drawdown
           </h3>
           {points === null ? (
             <SkeletonRows rows={4} />
@@ -261,11 +261,11 @@ export function AnalyticsView() {
       </div>
 
       {/* journal */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <NotebookPen className="h-4 w-4 text-amber-400" /> Trade Journal
+      <div className="rounded-xl border border-border bg-card/60 p-5">
+        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <NotebookPen className="h-4 w-4 text-warn" /> Trade Journal
         </h3>
-        <p className="mb-4 text-xs text-zinc-500">
+        <p className="mb-4 text-xs text-muted-foreground">
           Closed trades with R-multiples, MFE/MAE, tags and notes. Click the pencil to annotate.
         </p>
         {journal === null ? (
@@ -278,44 +278,44 @@ export function AnalyticsView() {
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
-                <TableRow className="border-zinc-800 hover:bg-transparent">
-                  <TableHead className="text-zinc-500">Symbol</TableHead>
-                  <TableHead className="text-zinc-500">Side</TableHead>
-                  <TableHead className="text-zinc-500">Closed</TableHead>
-                  <TableHead className="text-right text-zinc-500">Size</TableHead>
-                  <TableHead className="text-right text-zinc-500">Entry</TableHead>
-                  <TableHead className="text-right text-zinc-500">Exit</TableHead>
-                  <TableHead className="text-right text-zinc-500">P/L</TableHead>
-                  <TableHead className="text-right text-zinc-500">R</TableHead>
-                  <TableHead className="text-right text-zinc-500">MFE</TableHead>
-                  <TableHead className="text-right text-zinc-500">MAE</TableHead>
-                  <TableHead className="text-zinc-500">Tags</TableHead>
+                <TableRow className="border-border hover:bg-transparent">
+                  <TableHead className="text-muted-foreground">Symbol</TableHead>
+                  <TableHead className="text-muted-foreground">Side</TableHead>
+                  <TableHead className="text-muted-foreground">Closed</TableHead>
+                  <TableHead className="text-right text-muted-foreground">Size</TableHead>
+                  <TableHead className="text-right text-muted-foreground">Entry</TableHead>
+                  <TableHead className="text-right text-muted-foreground">Exit</TableHead>
+                  <TableHead className="text-right text-muted-foreground">P/L</TableHead>
+                  <TableHead className="text-right text-muted-foreground">R</TableHead>
+                  <TableHead className="text-right text-muted-foreground">MFE</TableHead>
+                  <TableHead className="text-right text-muted-foreground">MAE</TableHead>
+                  <TableHead className="text-muted-foreground">Tags</TableHead>
                   <TableHead className="w-8" />
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {journal.map((e) => (
-                  <TableRow key={e.id} className="border-zinc-800/60">
-                    <TableCell className="font-medium text-zinc-200">{e.symbol}</TableCell>
+                  <TableRow key={e.id} className="border-border">
+                    <TableCell className="font-medium text-foreground/90">{e.symbol}</TableCell>
                     <TableCell>
                       <SideTag side={e.side} />
                     </TableCell>
-                    <TableCell className="text-xs text-zinc-500">
+                    <TableCell className="text-xs text-muted-foreground">
                       {e.closed_at ? new Date(e.closed_at).toLocaleDateString() : "—"}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-zinc-300">{fmtNum(e.size, 2)}</TableCell>
-                    <TableCell className="text-right font-mono text-zinc-400">{fmtNum(e.entry_price, 4)}</TableCell>
-                    <TableCell className="text-right font-mono text-zinc-400">{fmtNum(e.exit_price, 4)}</TableCell>
+                    <TableCell className="text-right font-mono text-foreground/80">{fmtNum(e.size, 2)}</TableCell>
+                    <TableCell className="text-right font-mono text-muted-foreground">{fmtNum(e.entry_price, 4)}</TableCell>
+                    <TableCell className="text-right font-mono text-muted-foreground">{fmtNum(e.exit_price, 4)}</TableCell>
                     <TableCell className="text-right">
                       <ProfitCell value={e.pnl} />
                     </TableCell>
                     <TableCell className={`text-right font-mono font-semibold tabular-nums ${rTone(e.r_multiple)}`}>
                       {e.r_multiple != null ? `${e.r_multiple > 0 ? "+" : ""}${fmtNum(e.r_multiple, 2)}R` : "—"}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-emerald-400/80">
+                    <TableCell className="text-right font-mono text-up/80">
                       {e.mfe != null ? fmtNum(e.mfe, 2) : "—"}
                     </TableCell>
-                    <TableCell className="text-right font-mono text-red-400/80">
+                    <TableCell className="text-right font-mono text-down/80">
                       {e.mae != null ? fmtNum(e.mae, 2) : "—"}
                     </TableCell>
                     <TableCell>
@@ -323,18 +323,18 @@ export function AnalyticsView() {
                         {(e.tags ?? []).slice(0, 3).map((t) => (
                           <span
                             key={t}
-                            className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[10px] text-zinc-400"
+                            className="rounded border border-input bg-card px-1.5 py-0.5 text-[10px] text-muted-foreground"
                           >
                             {t}
                           </span>
                         ))}
                         {(e.tags ?? []).length > 3 && (
-                          <span className="text-[10px] text-zinc-600">+{e.tags.length - 3}</span>
+                          <span className="text-[10px] text-muted-foreground/60">+{e.tags.length - 3}</span>
                         )}
                       </div>
                     </TableCell>
                     <TableCell>
-                      <button onClick={() => openEdit(e)} className="text-zinc-500 hover:text-amber-400" aria-label="edit notes">
+                      <button onClick={() => openEdit(e)} className="text-muted-foreground hover:text-warn" aria-label="edit notes">
                         <Pencil className="h-3.5 w-3.5" />
                       </button>
                     </TableCell>
@@ -347,11 +347,11 @@ export function AnalyticsView() {
       </div>
 
       {/* correlation */}
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
-        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Grid3x3 className="h-4 w-4 text-amber-400" /> Strategy Correlation
+      <div className="rounded-xl border border-border bg-card/60 p-5">
+        <h3 className="mb-1 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Grid3x3 className="h-4 w-4 text-warn" /> Strategy Correlation
         </h3>
-        <p className="mb-4 text-xs text-zinc-500">Pairwise correlation of strategy returns (−1 … +1).</p>
+        <p className="mb-4 text-xs text-muted-foreground">Pairwise correlation of strategy returns (−1 … +1).</p>
         {corr === null ? (
           corrMissing ? (
             <EmptyState title="Analytics engine warming up" hint="The correlation matrix lands with the v3 analytics engine" />
@@ -365,35 +365,35 @@ export function AnalyticsView() {
 
       {/* journal edit dialog */}
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent className="border-zinc-800 bg-zinc-950">
+        <DialogContent className="border-border bg-background">
           <DialogHeader>
             <DialogTitle>Journal — {editing?.symbol}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4">
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-400">Notes</Label>
+              <Label className="text-xs text-muted-foreground">Notes</Label>
               <Textarea
                 value={notesDraft}
                 onChange={(e) => setNotesDraft(e.target.value)}
                 placeholder="What was the setup? What would you do differently?"
-                className="min-h-24 border-zinc-800 bg-zinc-950 text-sm"
+                className="min-h-24 border-border bg-background text-sm"
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs text-zinc-400">Tags (comma separated)</Label>
+              <Label className="text-xs text-muted-foreground">Tags (comma separated)</Label>
               <Input
                 value={tagsDraft}
                 onChange={(e) => setTagsDraft(e.target.value)}
                 placeholder="breakout, news, a-setup"
-                className="border-zinc-800 bg-zinc-950 text-sm"
+                className="border-border bg-background text-sm"
               />
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditing(null)} className="border-zinc-800 bg-zinc-900">
+            <Button variant="outline" onClick={() => setEditing(null)} className="border-border bg-card">
               Cancel
             </Button>
-            <Button onClick={saveNotes} disabled={savingNotes} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={saveNotes} disabled={savingNotes} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               {savingNotes ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>

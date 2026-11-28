@@ -17,22 +17,22 @@ export function StatCard({
   icon?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+    <div className="rounded-xl border border-border bg-card/60 p-4">
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">{label}</span>
-        {icon && <span className="text-zinc-500">{icon}</span>}
+        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">{label}</span>
+        {icon && <span className="text-muted-foreground">{icon}</span>}
       </div>
       <div
         className={cn(
           "mt-2 font-mono text-2xl font-semibold tabular-nums",
-          tone === "up" && "text-emerald-400",
-          tone === "down" && "text-red-400",
-          tone === "neutral" && "text-zinc-100"
+          tone === "up" && "text-up",
+          tone === "down" && "text-down",
+          tone === "neutral" && "text-foreground"
         )}
       >
         {value}
       </div>
-      {sub && <div className="mt-1 text-xs text-zinc-500">{sub}</div>}
+      {sub && <div className="mt-1 text-xs text-muted-foreground">{sub}</div>}
     </div>
   );
 }
@@ -43,7 +43,7 @@ export function PctBadge({ value }: { value: number }) {
     <span
       className={cn(
         "inline-flex items-center rounded-md px-1.5 py-0.5 font-mono text-xs font-medium tabular-nums",
-        up ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"
+        up ? "bg-up-soft text-up" : "bg-down-soft text-down"
       )}
     >
       {up ? "▲" : "▼"} {fmtPct(value)}
@@ -53,26 +53,26 @@ export function PctBadge({ value }: { value: number }) {
 
 export function StatusBadge({ status }: { status: string }) {
   const map: Record<string, string> = {
-    active: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    connected: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    confirmed: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    filled: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    ok: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-    paused: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-    pending: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-    sent: "bg-amber-500/10 text-amber-400 border-amber-500/30",
-    planned: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
-    skipped: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
-    error: "bg-red-500/10 text-red-400 border-red-500/30",
-    failed: "bg-red-500/10 text-red-400 border-red-500/30",
-    rejected: "bg-red-500/10 text-red-400 border-red-500/30",
-    closed: "bg-zinc-500/10 text-zinc-400 border-zinc-500/30",
+    active: "bg-up-soft text-up border-up/30",
+    connected: "bg-up-soft text-up border-up/30",
+    confirmed: "bg-up-soft text-up border-up/30",
+    filled: "bg-up-soft text-up border-up/30",
+    ok: "bg-up-soft text-up border-up/30",
+    paused: "bg-warn-soft text-warn border-warn/30",
+    pending: "bg-warn-soft text-warn border-warn/30",
+    sent: "bg-warn-soft text-warn border-warn/30",
+    planned: "bg-zinc-500/10 text-muted-foreground border-zinc-500/30",
+    skipped: "bg-zinc-500/10 text-muted-foreground border-zinc-500/30",
+    error: "bg-down-soft text-down border-down/30",
+    failed: "bg-down-soft text-down border-down/30",
+    rejected: "bg-down-soft text-down border-down/30",
+    closed: "bg-zinc-500/10 text-muted-foreground border-zinc-500/30",
   };
   return (
     <span
       className={cn(
         "inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium capitalize",
-        map[status] || "bg-zinc-500/10 text-zinc-400 border-zinc-500/30"
+        map[status] || "bg-zinc-500/10 text-muted-foreground border-zinc-500/30"
       )}
     >
       {status}
@@ -92,7 +92,7 @@ export function PlatformBadge({ platform }: { platform: string }) {
             ? "Match-Trader"
             : platform;
   return (
-    <span className="inline-flex items-center rounded-md border border-amber-500/30 bg-amber-500/10 px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-amber-400">
+    <span className="inline-flex items-center rounded-md border border-warn/30 bg-warn-soft px-2 py-0.5 text-xs font-semibold uppercase tracking-wide text-warn">
       {shown}
     </span>
   );
@@ -104,7 +104,7 @@ export function SideTag({ side }: { side: string }) {
     <span
       className={cn(
         "inline-flex w-12 items-center justify-center rounded-md px-1.5 py-0.5 text-xs font-bold uppercase",
-        buy ? "bg-emerald-500/15 text-emerald-400" : "bg-red-500/15 text-red-400"
+        buy ? "bg-up-soft text-up" : "bg-down-soft text-down"
       )}
     >
       {side}
@@ -118,7 +118,7 @@ export function ProfitCell({ value, digits = 2 }: { value: number | null; digits
     <span
       className={cn(
         "font-mono tabular-nums",
-        v > 0 ? "text-emerald-400" : v < 0 ? "text-red-400" : "text-zinc-400"
+        v > 0 ? "text-up" : v < 0 ? "text-down" : "text-muted-foreground"
       )}
     >
       {v > 0 ? "+" : ""}
@@ -129,9 +129,9 @@ export function ProfitCell({ value, digits = 2 }: { value: number | null; digits
 
 export function EmptyState({ title, hint }: { title: string; hint?: string }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
-      <p className="text-sm font-medium text-zinc-300">{title}</p>
-      {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40 p-8 text-center">
+      <p className="text-sm font-medium text-foreground/80">{title}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
@@ -140,7 +140,7 @@ export function SkeletonRows({ rows = 4 }: { rows?: number }) {
   return (
     <div className="space-y-2">
       {Array.from({ length: rows }).map((_, i) => (
-        <div key={i} className="h-9 animate-pulse rounded-md bg-zinc-800/60" />
+        <div key={i} className="h-9 animate-pulse rounded-md bg-accent/60" />
       ))}
     </div>
   );

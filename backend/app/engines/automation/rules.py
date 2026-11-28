@@ -141,9 +141,8 @@ async def _act_notify(ctx: dict, action: dict) -> str:
     if notif is not None and hasattr(notif, "send"):
         with contextlib.suppress(Exception):
             result = notif.send(user_id, subject, body)
-            if hasattr(result, "__await__"):  # async sender — fire politely
-                with contextlib.suppress(Exception):
-                    result.close()
+            if hasattr(result, "__await__"):
+                await result
             sent = True
     if not sent:
         # beta fallback: the notifications outbox (status not_configured)

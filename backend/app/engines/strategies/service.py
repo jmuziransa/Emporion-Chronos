@@ -22,6 +22,7 @@ import contextlib
 import time
 from datetime import datetime, timezone
 
+from ..core.pausing import engine_paused
 from ...brokers.paper import paper_price
 from ...database import Database, new_id, now
 from ...events import EventBus
@@ -73,7 +74,8 @@ class StrategyEngine:
     async def _run(self, interval: float) -> None:
         while not self._stop.is_set():
             try:
-                await self.run_cycle()
+                if not engine_paused(self.db, self.name):
+                    await self.run_cycle()
             except Exception as exc:  # noqa: BLE001
                 self.last_error = f"{type(exc).__name__}: {exc}"
             try:

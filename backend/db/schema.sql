@@ -117,6 +117,7 @@ CREATE TABLE IF NOT EXISTS orders (
   source          TEXT NOT NULL DEFAULT 'manual',  -- manual | copier | strategy | smart_order
   copier_id       TEXT,
   copy_link_id    TEXT,
+  position_id     TEXT,                       -- position opened by a filled order
   reason          TEXT,
   created_at      TEXT NOT NULL,
   updated_at      TEXT NOT NULL

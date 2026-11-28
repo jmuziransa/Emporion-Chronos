@@ -16,6 +16,7 @@ no_execution | runner_error.
 """
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import random
 import time
@@ -30,6 +31,7 @@ from ...database import Database, new_id, now
 from ...events import EventBus
 from ...services import trading
 from ..core.models import ExecutionIntent
+from ..core.pausing import engine_paused
 from . import builder as builder_mod
 from . import runtime as runtime_mod
 from . import sandbox as sandbox_mod
@@ -39,6 +41,7 @@ __all__ = ["LabEngine", "KINDS", "TIMEFRAME_SECONDS"]
 
 KINDS = ("builder", "code", "webhook", "external")
 TIMEFRAME_SECONDS = {"1m": 60, "5m": 300, "15m": 900, "1h": 3600, "4h": 14400, "1d": 86400}
+DEFAULT_LAB_INTERVAL_SEC = 30.0
 _BASE_PRICES = {"BTCUSD": 67000.0, "ETHUSD": 3500.0, "EURUSD": 1.09, "GBPUSD": 1.27,
                 "USDJPY": 149.0, "XAUUSD": 2380.0, "US30": 39500.0, "NAS100": 18200.0}
 _VOL_BY_TF = {"1m": 0.0012, "5m": 0.0025, "15m": 0.004, "1h": 0.008, "4h": 0.015, "1d": 0.025}
@@ -94,6 +97,8 @@ class LabEngine:
         self.settings = settings_obj
         self.execution = execution          # ExecutionEngine (set by the hub)
         self.hub = hub
+        self._task: asyncio.Task | None = None
+        self._stop = asyncio.Event()
         self.cycles = 0
         self.started_at: str | None = None
         self.last_cycle_at: str | None = None
@@ -101,11 +106,40 @@ class LabEngine:
 
     # ------------------------------------------------------------ lifecycle
     async def start(self) -> None:
-        if self.started_at is None:
-            self.started_at = now()
+        """Spawn the paper-trading supervisor: active strategies are
+        evaluated every ``lab_interval_sec`` (settings knob) so signals fire
+        without any manual/API trigger."""
+        if self._task is not None:
+            return
+        self._stop.clear()
+        self.started_at = now()
+        interval = DEFAULT_LAB_INTERVAL_SEC
+        if self.settings:
+            interval = float(
+                getattr(self.settings, "lab_interval_sec", 0)
+                or DEFAULT_LAB_INTERVAL_SEC)
+        self._task = asyncio.create_task(self._run(interval))
+        self.bus.emit(None, "engine.started", {"engine": self.name, "at": self.started_at})
 
     async def stop(self) -> None:
-        return None
+        self._stop.set()
+        if self._task:
+            with contextlib.suppress(asyncio.CancelledError):
+                self._task.cancel()
+                await asyncio.gather(self._task, return_exceptions=True)
+        self._task = None
+
+    async def _run(self, interval: float) -> None:
+        while not self._stop.is_set():
+            try:
+                if not engine_paused(self.db, self.name):
+                    await self.run_cycle()
+            except Exception as exc:  # noqa: BLE001 — keep the loop alive
+                self.last_error = f"{type(exc).__name__}: {exc}"
+            try:
+                await asyncio.wait_for(self._stop.wait(), timeout=interval)
+            except asyncio.TimeoutError:
+                pass
 
     # ------------------------------------------------------------ CRUD
     def create_strategy(self, user_id: str, name: str, kind: str = "builder",

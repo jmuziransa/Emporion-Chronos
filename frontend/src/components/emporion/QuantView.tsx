@@ -87,8 +87,8 @@ const TIMEFRAMES = ["M15", "H1", "H4", "D1"];
 const KIND_STYLE: Record<QuantJobKind, string> = {
   factors: "bg-sky-500/10 text-sky-400 border-sky-500/30",
   pairs: "bg-violet-500/10 text-violet-400 border-violet-500/30",
-  ml: "bg-emerald-500/10 text-emerald-400 border-emerald-500/30",
-  optimize: "bg-amber-500/10 text-amber-400 border-amber-500/30",
+  ml: "bg-up-soft text-up border-up/30",
+  optimize: "bg-warn-soft text-warn border-warn/30",
 };
 
 const PARAM_DEFAULTS: Record<QuantJobKind, string> = {
@@ -158,7 +158,7 @@ function pickRows(result: Record<string, unknown> | null, keys: string[]): Array
 
 function PrettyJson({ data }: { data: unknown }) {
   return (
-    <pre className="max-h-64 overflow-auto rounded-lg border border-zinc-800 bg-zinc-950 p-3 font-mono text-xs text-zinc-400">
+    <pre className="max-h-64 overflow-auto rounded-lg border border-border bg-background p-3 font-mono text-xs text-muted-foreground">
       {JSON.stringify(data, null, 2)}
     </pre>
   );
@@ -169,12 +169,12 @@ function ScoreBar({ label, value }: { label: string; value: number | null }) {
   return (
     <div>
       <div className="mb-1 flex items-center justify-between text-xs">
-        <span className="text-zinc-400">{label}</span>
-        <span className="font-mono tabular-nums text-zinc-300">
+        <span className="text-muted-foreground">{label}</span>
+        <span className="font-mono tabular-nums text-foreground/80">
           {value == null ? "—" : `${fmtNum(value <= 1 ? value * 100 : value, 1)}%`}
         </span>
       </div>
-      <div className="h-2.5 overflow-hidden rounded-full bg-zinc-800">
+      <div className="h-2.5 overflow-hidden rounded-full bg-accent">
         <div className="h-full rounded-full bg-emerald-500/70" style={{ width: `${pct}%` }} />
       </div>
     </div>
@@ -182,8 +182,8 @@ function ScoreBar({ label, value }: { label: string; value: number | null }) {
 }
 
 const CHART_TOOLTIP = {
-  background: "#18181b",
-  border: "1px solid #3f3f46",
+  background: "#221f19",
+  border: "1px solid #443d2e",
   borderRadius: 8,
   fontSize: 12,
 };
@@ -202,16 +202,16 @@ function SeriesChart({
     <div className="h-44">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
-          <XAxis dataKey="i" stroke="#52525b" fontSize={10} tickLine={false} minTickGap={48} />
-          <YAxis stroke="#52525b" fontSize={10} tickLine={false} domain={["auto", "auto"]} width={52} />
+          <CartesianGrid stroke="#2d2921" strokeDasharray="3 3" />
+          <XAxis dataKey="i" stroke="#867d68" fontSize={10} tickLine={false} minTickGap={48} />
+          <YAxis stroke="#867d68" fontSize={10} tickLine={false} domain={["auto", "auto"]} width={52} />
           <Tooltip
             contentStyle={CHART_TOOLTIP}
-            labelStyle={{ color: "#a1a1aa" }}
+            labelStyle={{ color: "#b3ab99" }}
             formatter={(v) => [fmtNum(Number(v), 4), "value"]}
           />
           {refLines.map((y) => (
-            <ReferenceLine key={y} y={y} stroke="#52525b" strokeDasharray="4 4" />
+            <ReferenceLine key={y} y={y} stroke="#867d68" strokeDasharray="4 4" />
           ))}
           <Line type="monotone" dataKey="v" stroke={color} strokeWidth={1.5} dot={false} isAnimationActive={false} />
         </LineChart>
@@ -255,10 +255,10 @@ function JobsTab({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <p className="text-sm text-zinc-500">
+        <p className="text-sm text-muted-foreground">
           Factor analysis, pairs studies, ML training and parameter optimization — all as jobs.
         </p>
-        <Button onClick={() => setOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+        <Button onClick={() => setOpen(true)} className="bg-amber-500 text-zinc-950 hover:bg-primary">
           <Plus className="mr-1 h-4 w-4" /> New job
         </Button>
       </div>
@@ -274,7 +274,7 @@ function JobsTab({
       ) : (
         <div className="space-y-2">
           {jobs.map((j) => (
-            <div key={j.id} className="rounded-xl border border-zinc-800 bg-zinc-900/60">
+            <div key={j.id} className="rounded-xl border border-border bg-card/60">
               <div className="flex items-center justify-between px-4 py-3">
                 <div className="flex items-center gap-3">
                   <span
@@ -286,10 +286,10 @@ function JobsTab({
                     {j.kind}
                   </span>
                   <StatusBadge status={j.status} />
-                  <span className="font-mono text-xs text-zinc-600">{j.id.slice(0, 8)}</span>
+                  <span className="font-mono text-xs text-muted-foreground/60">{j.id.slice(0, 8)}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-xs text-zinc-500">{shortTs(j.created_at)}</span>
+                  <span className="text-xs text-muted-foreground">{shortTs(j.created_at)}</span>
                   {j.result && Object.keys(j.result).length > 0 && (
                     <Button
                       size="sm"
@@ -305,7 +305,7 @@ function JobsTab({
                 </div>
               </div>
               {expanded === j.id && j.result && (
-                <div className="border-t border-zinc-800 p-4">
+                <div className="border-t border-border p-4">
                   <PrettyJson data={j.result} />
                 </div>
               )}
@@ -315,7 +315,7 @@ function JobsTab({
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-xl border-zinc-800 bg-zinc-950">
+        <DialogContent className="max-w-xl border-border bg-background">
           <DialogHeader>
             <DialogTitle>New quant job</DialogTitle>
           </DialogHeader>
@@ -333,7 +333,7 @@ function JobsTab({
                 <SelectTrigger className="w-full">
                   <SelectValue />
                 </SelectTrigger>
-                <SelectContent className="border-zinc-800 bg-zinc-950">
+                <SelectContent className="border-border bg-background">
                   <SelectItem value="factors">Factors analysis</SelectItem>
                   <SelectItem value="pairs">Pairs study</SelectItem>
                   <SelectItem value="ml">ML training</SelectItem>
@@ -347,7 +347,7 @@ function JobsTab({
             <Button variant="ghost" onClick={() => setOpen(false)}>
               Cancel
             </Button>
-            <Button onClick={submit} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">
+            <Button onClick={submit} disabled={busy} className="bg-amber-500 text-zinc-950 hover:bg-primary">
               {busy && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
               Create &amp; run
             </Button>
@@ -356,7 +356,7 @@ function JobsTab({
       </Dialog>
 
       <div>
-        <Button size="sm" variant="outline" className="border-zinc-700" onClick={reload}>
+        <Button size="sm" variant="outline" className="border-input" onClick={reload}>
           <RefreshCw className="mr-1 h-3.5 w-3.5" /> Refresh
         </Button>
       </div>
@@ -400,9 +400,9 @@ function FactorsTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Gauge className="h-4 w-4 text-amber-400" /> Run factor analysis
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Gauge className="h-4 w-4 text-warn" /> Run factor analysis
         </h3>
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="space-y-1.5">
@@ -411,7 +411,7 @@ function FactorsTab({
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-zinc-800 bg-zinc-950">
+              <SelectContent className="border-border bg-background">
                 {SYMBOLS.map((s) => (
                   <SelectItem key={s} value={s}>
                     {s}
@@ -426,7 +426,7 @@ function FactorsTab({
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-zinc-800 bg-zinc-950">
+              <SelectContent className="border-border bg-background">
                 {TIMEFRAMES.map((t) => (
                   <SelectItem key={t} value={t}>
                     {t}
@@ -439,7 +439,7 @@ function FactorsTab({
             <Button
               onClick={run}
               disabled={busy || pending}
-              className="w-full bg-amber-500 text-zinc-950 hover:bg-amber-400"
+              className="w-full bg-amber-500 text-zinc-950 hover:bg-primary"
             >
               {busy || pending ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -453,7 +453,7 @@ function FactorsTab({
       </div>
 
       <div>
-        <h3 className="mb-3 text-sm font-semibold text-zinc-200">Factor catalog</h3>
+        <h3 className="mb-3 text-sm font-semibold text-foreground/90">Factor catalog</h3>
         {catalogLoading ? (
           <SkeletonRows rows={4} />
         ) : catalog.length === 0 ? (
@@ -474,19 +474,19 @@ function FactorsTab({
                     "rounded-xl border p-4 text-left transition",
                     on
                       ? "border-amber-500/50 bg-amber-500/5"
-                      : "border-zinc-800 bg-zinc-900/60 hover:border-zinc-700"
+                      : "border-border bg-card/60 hover:border-input"
                   )}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-sm font-medium text-zinc-200">{f.name}</span>
+                    <span className="font-mono text-sm font-medium text-foreground/90">{f.name}</span>
                     <span
                       className={cn(
                         "h-2.5 w-2.5 rounded-full border",
-                        on ? "border-amber-400 bg-amber-400" : "border-zinc-600"
+                        on ? "border-amber-400 bg-primary" : "border-input"
                       )}
                     />
                   </div>
-                  <p className="mt-1 text-xs text-zinc-500">{f.description || f.id}</p>
+                  <p className="mt-1 text-xs text-muted-foreground">{f.description || f.id}</p>
                 </button>
               );
             })}
@@ -495,23 +495,23 @@ function FactorsTab({
       </div>
 
       {pending && (
-        <div className="flex items-center gap-2 text-sm text-zinc-500">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Factors job running — polling every 2s…
         </div>
       )}
 
       {result && !pending && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <h3 className="mb-3 text-sm font-semibold text-zinc-200">
+        <div className="rounded-xl border border-border bg-card/60 p-4">
+          <h3 className="mb-3 text-sm font-semibold text-foreground/90">
             Information coefficients — {result.status === "done" ? "latest run" : "run failed"}
           </h3>
           {result.status !== "done" ? (
-            <p className="text-sm text-red-400">Job failed — see the Jobs tab for details.</p>
+            <p className="text-sm text-down">Job failed — see the Jobs tab for details.</p>
           ) : ic ? (
-            <div className="overflow-hidden rounded-lg border border-zinc-800">
+            <div className="overflow-hidden rounded-lg border border-border">
               <table className="w-full text-sm">
-                <thead className="bg-zinc-900">
-                  <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
+                <thead className="bg-card">
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                     <th className="px-3 py-2 font-medium">Factor</th>
                     <th className="px-3 py-2 text-right font-medium">IC</th>
                     <th className="px-3 py-2 font-medium">Signal strength</th>
@@ -523,18 +523,18 @@ function FactorsTab({
                     .map(([k, v]) => {
                       const tone: MetricTone = v >= 0 ? "up" : "down";
                       return (
-                        <tr key={k} className="border-b border-zinc-800/50 last:border-0">
-                          <td className="px-3 py-2 text-zinc-300">{k}</td>
+                        <tr key={k} className="border-b border-border/50 last:border-0">
+                          <td className="px-3 py-2 text-foreground/80">{k}</td>
                           <td
                             className={cn(
                               "px-3 py-2 text-right font-mono tabular-nums",
-                              tone === "up" ? "text-emerald-400" : "text-red-400"
+                              tone === "up" ? "text-up" : "text-down"
                             )}
                           >
                             {fmtNum(v, 4)}
                           </td>
                           <td className="px-3 py-2">
-                            <div className="h-2 w-40 overflow-hidden rounded-full bg-zinc-800">
+                            <div className="h-2 w-40 overflow-hidden rounded-full bg-accent">
                               <div
                                 className={cn(
                                   "h-full rounded-full",
@@ -591,9 +591,9 @@ function PairsTab() {
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Workflow className="h-4 w-4 text-amber-400" /> Pairs analyzer
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Workflow className="h-4 w-4 text-warn" /> Pairs analyzer
         </h3>
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="space-y-1.5">
@@ -602,7 +602,7 @@ function PairsTab() {
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-zinc-800 bg-zinc-950">
+              <SelectContent className="border-border bg-background">
                 {SYMBOLS.map((s) => (
                   <SelectItem key={s} value={s}>
                     {s}
@@ -617,7 +617,7 @@ function PairsTab() {
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-zinc-800 bg-zinc-950">
+              <SelectContent className="border-border bg-background">
                 {SYMBOLS.map((s) => (
                   <SelectItem key={s} value={s}>
                     {s}
@@ -632,7 +632,7 @@ function PairsTab() {
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-zinc-800 bg-zinc-950">
+              <SelectContent className="border-border bg-background">
                 {TIMEFRAMES.map((t) => (
                   <SelectItem key={t} value={t}>
                     {t}
@@ -645,7 +645,7 @@ function PairsTab() {
             <Button
               onClick={analyze}
               disabled={busy}
-              className="w-full bg-amber-500 text-zinc-950 hover:bg-amber-400"
+              className="w-full bg-amber-500 text-zinc-950 hover:bg-primary"
             >
               {busy ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : <Workflow className="mr-1 h-4 w-4" />}
               Analyze
@@ -657,17 +657,17 @@ function PairsTab() {
       {result ? (
         <>
           <div className="grid gap-6 lg:grid-cols-3">
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
+            <div className="rounded-xl border border-border bg-card/60 p-4">
               <div className="mb-3 flex items-center justify-between">
-                <h4 className="text-sm font-semibold text-zinc-200">
+                <h4 className="text-sm font-semibold text-foreground/90">
                   {symbolA} / {symbolB}
                 </h4>
                 <span
                   className={cn(
                     "rounded-md border px-2 py-0.5 text-xs font-medium",
                     result.cointegrated
-                      ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-400"
-                      : "border-red-500/30 bg-red-500/10 text-red-400"
+                      ? "border-up/30 bg-up-soft text-up"
+                      : "border-down/30 bg-down-soft text-down"
                   )}
                 >
                   {result.cointegrated ? "cointegrated" : "not cointegrated"}
@@ -680,13 +680,13 @@ function PairsTab() {
                 <KVRow label="Z-score points" value={fmtNum(result.zscore?.length ?? 0, 0)} />
               </div>
             </div>
-            <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4 lg:col-span-2">
-              <h4 className="mb-3 text-sm font-semibold text-zinc-200">Spread</h4>
+            <div className="rounded-xl border border-border bg-card/60 p-4 lg:col-span-2">
+              <h4 className="mb-3 text-sm font-semibold text-foreground/90">Spread</h4>
               <SeriesChart values={result.spread ?? []} color="#f59e0b" refLines={[0]} />
             </div>
           </div>
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <h4 className="mb-3 text-sm font-semibold text-zinc-200">Z-score (±2 entry bands)</h4>
+          <div className="rounded-xl border border-border bg-card/60 p-4">
+            <h4 className="mb-3 text-sm font-semibold text-foreground/90">Z-score (±2 entry bands)</h4>
             <SeriesChart values={result.zscore ?? []} color="#38bdf8" refLines={[0, 2, -2]} />
           </div>
         </>
@@ -737,9 +737,9 @@ function MLTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <Brain className="h-4 w-4 text-amber-400" /> Quick ML train
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <Brain className="h-4 w-4 text-warn" /> Quick ML train
         </h3>
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="space-y-1.5">
@@ -748,7 +748,7 @@ function MLTab({
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-zinc-800 bg-zinc-950">
+              <SelectContent className="border-border bg-background">
                 {SYMBOLS.map((s) => (
                   <SelectItem key={s} value={s}>
                     {s}
@@ -763,7 +763,7 @@ function MLTab({
               <SelectTrigger className="w-full">
                 <SelectValue />
               </SelectTrigger>
-              <SelectContent className="border-zinc-800 bg-zinc-950">
+              <SelectContent className="border-border bg-background">
                 {TIMEFRAMES.map((t) => (
                   <SelectItem key={t} value={t}>
                     {t}
@@ -780,7 +780,7 @@ function MLTab({
             <Button
               onClick={train}
               disabled={busy || pending}
-              className="w-full bg-amber-500 text-zinc-950 hover:bg-amber-400"
+              className="w-full bg-amber-500 text-zinc-950 hover:bg-primary"
             >
               {busy || pending ? (
                 <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -794,17 +794,17 @@ function MLTab({
       </div>
 
       {pending && (
-        <div className="flex items-center gap-2 text-sm text-zinc-500">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> ML job running — polling every 2s…
         </div>
       )}
 
       {result && !pending && (
         <div className="grid gap-6 lg:grid-cols-2">
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <h4 className="mb-4 text-sm font-semibold text-zinc-200">Classification scores</h4>
+          <div className="rounded-xl border border-border bg-card/60 p-4">
+            <h4 className="mb-4 text-sm font-semibold text-foreground/90">Classification scores</h4>
             {result.status !== "done" ? (
-              <p className="text-sm text-red-400">Job failed — see the Jobs tab for details.</p>
+              <p className="text-sm text-down">Job failed — see the Jobs tab for details.</p>
             ) : accuracy == null && precision == null && recall == null && f1 == null ? (
               <PrettyJson data={result.result} />
             ) : (
@@ -816,19 +816,19 @@ function MLTab({
               </div>
             )}
           </div>
-          <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <h4 className="mb-4 text-sm font-semibold text-zinc-200">Feature importance</h4>
+          <div className="rounded-xl border border-border bg-card/60 p-4">
+            <h4 className="mb-4 text-sm font-semibold text-foreground/90">Feature importance</h4>
             {sortedImportance.length === 0 ? (
-              <p className="text-xs text-zinc-500">No feature importance in the result payload.</p>
+              <p className="text-xs text-muted-foreground">No feature importance in the result payload.</p>
             ) : (
               <div className="space-y-2.5">
                 {sortedImportance.map(([k, v]) => (
                   <div key={k}>
                     <div className="mb-1 flex items-center justify-between text-xs">
-                      <span className="text-zinc-400">{k}</span>
-                      <span className="font-mono tabular-nums text-zinc-300">{fmtNum(v, 4)}</span>
+                      <span className="text-muted-foreground">{k}</span>
+                      <span className="font-mono tabular-nums text-foreground/80">{fmtNum(v, 4)}</span>
                     </div>
-                    <div className="h-2 overflow-hidden rounded-full bg-zinc-800">
+                    <div className="h-2 overflow-hidden rounded-full bg-accent">
                       <div
                         className={cn(
                           "h-full rounded-full",
@@ -898,16 +898,16 @@ function OptimizerTab({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-zinc-200">
-          <SlidersHorizontal className="h-4 w-4 text-amber-400" /> Parameter grid optimizer
+      <div className="rounded-xl border border-border bg-card/60 p-4">
+        <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold text-foreground/90">
+          <SlidersHorizontal className="h-4 w-4 text-warn" /> Parameter grid optimizer
         </h3>
         <JsonEditor value={grid} onChange={setGrid} rows={10} />
         <div className="mt-3">
           <Button
             onClick={run}
             disabled={busy || pending}
-            className="bg-amber-500 text-zinc-950 hover:bg-amber-400"
+            className="bg-amber-500 text-zinc-950 hover:bg-primary"
           >
             {busy || pending ? (
               <Loader2 className="mr-1 h-4 w-4 animate-spin" />
@@ -920,23 +920,23 @@ function OptimizerTab({
       </div>
 
       {pending && (
-        <div className="flex items-center gap-2 text-sm text-zinc-500">
+        <div className="flex items-center gap-2 text-sm text-muted-foreground">
           <Loader2 className="h-4 w-4 animate-spin" /> Optimizer sweeping the grid — polling every 2s…
         </div>
       )}
 
       {result && !pending && (
-        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-          <h4 className="mb-3 text-sm font-semibold text-zinc-200">
+        <div className="rounded-xl border border-border bg-card/60 p-4">
+          <h4 className="mb-3 text-sm font-semibold text-foreground/90">
             Results {objectiveKey ? `(sorted by ${objectiveKey})` : ""}
           </h4>
           {result.status !== "done" ? (
-            <p className="text-sm text-red-400">Job failed — see the Jobs tab for details.</p>
+            <p className="text-sm text-down">Job failed — see the Jobs tab for details.</p>
           ) : rows && rows.length > 0 ? (
-            <div className="max-h-80 overflow-auto rounded-lg border border-zinc-800">
+            <div className="max-h-80 overflow-auto rounded-lg border border-border">
               <table className="w-full text-sm">
-                <thead className="sticky top-0 bg-zinc-900">
-                  <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
+                <thead className="sticky top-0 bg-card">
+                  <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
                     {Object.keys(rows[0]).map((k) => (
                       <th key={k} className="px-3 py-2 font-medium">
                         {k}
@@ -949,7 +949,7 @@ function OptimizerTab({
                     <tr
                       key={i}
                       className={cn(
-                        "border-b border-zinc-800/50 last:border-0",
+                        "border-b border-border/50 last:border-0",
                         i === 0 && "bg-amber-500/5"
                       )}
                     >
@@ -960,7 +960,7 @@ function OptimizerTab({
                             key={k}
                             className={cn(
                               "px-3 py-2 font-mono text-xs tabular-nums",
-                              k === objectiveKey ? "font-semibold text-amber-300" : "text-zinc-300"
+                              k === objectiveKey ? "font-semibold text-warn" : "text-foreground/80"
                             )}
                           >
                             {typeof v === "number" ? fmtNum(v, 2) : v == null ? "—" : String(v)}
@@ -1075,14 +1075,14 @@ export function QuantView() {
         sub="Factor analysis, pairs trading studies, ML training and parameter optimization"
         icon={<Sigma className="h-5 w-5" />}
         action={
-          <span className="rounded-md border border-zinc-800 bg-zinc-900 px-2 py-1 text-xs text-zinc-500">
+          <span className="rounded-md border border-border bg-card px-2 py-1 text-xs text-muted-foreground">
             {jobs?.length ?? 0} jobs
           </span>
         }
       />
 
       <Tabs defaultValue="jobs">
-        <TabsList className="bg-zinc-900">
+        <TabsList className="bg-card">
           <TabsTrigger value="jobs">Jobs</TabsTrigger>
           <TabsTrigger value="factors">Factors</TabsTrigger>
           <TabsTrigger value="pairs">Pairs</TabsTrigger>

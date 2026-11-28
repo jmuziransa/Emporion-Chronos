@@ -6,6 +6,7 @@ mirrored into the orders / positions / deals tables with events emitted.
 """
 from __future__ import annotations
 
+import contextlib
 import sqlite3
 from datetime import datetime, timezone
 
@@ -39,12 +40,17 @@ def _risk_ctx_for(db: Database, account_row: sqlite3.Row, volume: float,
         if follower_cfg and isinstance(follower_cfg.get("equity_guard"), dict):
             guard = {**guard, **follower_cfg["equity_guard"]}
     day_start = _day_start_equity(db, account_row["id"])
+    open_row = db.one(
+        "SELECT COALESCE(SUM(volume),0) AS v FROM positions "
+        "WHERE account_id=? AND status='open'", (account_row["id"],))
     return RiskContext(
         symbol=symbol, side=side, volume=volume,
         account_equity=account_row["equity"] or account_row["balance"] or 0.0,
         account_balance=account_row["balance"] or 0.0,
         day_start_equity=day_start,
+        open_volume_lots=float(open_row["v"] or 0.0) if open_row else 0.0,
         max_lot=(copier_row["max_lot"] if copier_row is not None else None),
+        max_open_volume=guard.get("max_open_volume"),
         max_daily_loss_pct=guard.get("max_daily_loss_pct"),
         min_equity=guard.get("min_equity"),
         trading_windows=(Database.pj(copier_row["trading_hours"], [])
@@ -53,15 +59,24 @@ def _risk_ctx_for(db: Database, account_row: sqlite3.Row, volume: float,
 
 
 def _day_start_equity(db: Database, account_id: str) -> float:
-    """Equity at UTC midnight (first snapshot of today, else current)."""
+    """Equity at the start of the UTC day: first snapshot of today, else the
+    last snapshot before midnight (yesterday's close), else current equity —
+    so the daily-loss check works from the first trade of the day."""
     day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     row = db.one(
         "SELECT equity FROM equity_snapshots WHERE account_id=? AND ts LIKE ? "
-        "ORDER BY id ASC LIMIT 1",
+        "ORDER BY ts ASC LIMIT 1",
         (account_id, f"{day}%"),
     )
     if row:
         return row["equity"]
+    prev = db.one(
+        "SELECT equity FROM equity_snapshots WHERE account_id=? AND ts < ? "
+        "ORDER BY ts DESC LIMIT 1",
+        (account_id, f"{day}T00:00:00"),
+    )
+    if prev:
+        return prev["equity"]
     cur = db.one("SELECT equity FROM broker_accounts WHERE id=?", (account_id,))
     return cur["equity"] if cur else 0.0
 
@@ -74,11 +89,14 @@ async def place_order(db: Database, bus: EventBus, brokers: dict, user_id: str,
                       client_order_id: str = "", source: str = "manual",
                       copier_row: sqlite3.Row | None = None,
                       copy_link_id: str = "",
-                      risk_bypass: bool = False) -> dict:
+                      risk_bypass: bool = False,
+                      hub=None) -> dict:
     """Place an order on the account's platform and mirror it locally.
 
     Idempotent when client_order_id is provided: a repeat call returns the
     original result with duplicate=True and never places a second order.
+    ``hub`` (optional) routes a ``trade_filled`` notification — copy fills skip
+    it so a leader burst cannot flood the outbox.
     """
     symbol = symbol.upper().strip()
     side = side.lower().strip()
@@ -103,10 +121,13 @@ async def place_order(db: Database, bus: EventBus, brokers: dict, user_id: str,
             (user_id, client_order_id),
         )
         if existing:
+            position = None
+            if existing["position_id"]:
+                position = _position_dict(db.one(
+                    "SELECT * FROM positions WHERE id=?", (existing["position_id"],)))
             return {
                 "order": _order_dict(existing),
-                "position": _position_dict(db.one(
-                    "SELECT * FROM positions WHERE id=?", (existing["id"],))) if existing else None,
+                "position": position,
                 "duplicate": True,
             }
 
@@ -185,12 +206,26 @@ async def place_order(db: Database, bus: EventBus, brokers: dict, user_id: str,
                                     result.filled_price or price or 0.0, sl, tp,
                                     result.position_ticket or result.order_ticket,
                                     source, copier_row, copy_link_id)
+        db.execute("UPDATE orders SET position_id=? WHERE id=?",
+                   (position["id"], order_id))
         db.execute(
             "INSERT INTO deals(id,account_id,user_id,position_id,symbol,side,volume,price,"
             "profit,commission,swap,kind,ts) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (new_id(), account_id, user_id, position["id"], symbol, side, volume,
              result.filled_price or price or 0.0, 0, 0, 0, "entry", now()),
         )
+        if hub is not None and source not in ("copy", "copier"):
+            # trade_filled notification (best-effort; skips copy fills so a
+            # leader burst cannot flood the outbox)
+            with contextlib.suppress(Exception):
+                from ..engines.notifications.service import notify_template
+
+                await notify_template(hub, user_id, "trade_filled", {
+                    "symbol": symbol, "side": side, "volume": volume,
+                    "price": result.filled_price or price or 0.0,
+                    "account": account["label"] or account_id,
+                    "pnl": 0.0,
+                })
 
     bus.emit(user_id, "order.submitted" if status != "rejected" else "order.rejected", {
         "order_id": order_id, "symbol": symbol, "side": side, "volume": volume,

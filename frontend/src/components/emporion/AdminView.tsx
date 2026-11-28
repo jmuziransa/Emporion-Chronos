@@ -68,18 +68,18 @@ export function AdminView() {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-zinc-100">Admin</h2>
-        <p className="text-sm text-zinc-500">Platform control — kill switch, users, copiers, engine health.</p>
+        <h2 className="text-lg font-semibold text-foreground">Admin</h2>
+        <p className="text-sm text-muted-foreground">Platform control — kill switch, users, copiers, engine health.</p>
       </div>
 
       {/* kill switch */}
-      <div className={`rounded-xl border p-5 ${stats.engine.kill_switch ? "border-red-500/40 bg-red-500/5" : "border-zinc-800 bg-zinc-900/60"}`}>
+      <div className={`rounded-xl border p-5 ${stats.engine.kill_switch ? "border-red-500/40 bg-red-500/5" : "border-border bg-card/60"}`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-3">
-            <ShieldAlert className={`h-6 w-6 ${stats.engine.kill_switch ? "text-red-400" : "text-zinc-500"}`} />
+            <ShieldAlert className={`h-6 w-6 ${stats.engine.kill_switch ? "text-down" : "text-muted-foreground"}`} />
             <div>
-              <div className="font-semibold text-zinc-100">Global Kill Switch</div>
-              <p className="text-xs text-zinc-500">
+              <div className="font-semibold text-foreground">Global Kill Switch</div>
+              <p className="text-xs text-muted-foreground">
                 Blocks every new order platform-wide (manual + copier). Open positions are untouched.
               </p>
             </div>
@@ -95,69 +95,69 @@ export function AdminView() {
           { icon: <Copy className="h-4 w-4" />, label: "Copiers", value: stats.copiers, sub: `${stats.active_copiers} active` },
           { icon: <Gauge className="h-4 w-4" />, label: "Engine Cycles", value: stats.engine.cycles, sub: `every ${stats.engine.interval_sec}s · ${stats.engine.running ? "running" : "stopped"}` },
         ].map((s, i) => (
-          <div key={i} className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-4">
-            <div className="flex items-center justify-between text-xs uppercase tracking-wider text-zinc-500">
+          <div key={i} className="rounded-xl border border-border bg-card/60 p-4">
+            <div className="flex items-center justify-between text-xs uppercase tracking-wider text-muted-foreground">
               {s.label}
-              <span className="text-zinc-500">{s.icon}</span>
+              <span className="text-muted-foreground">{s.icon}</span>
             </div>
-            <div className="mt-2 font-mono text-2xl font-semibold text-zinc-100">{s.value}</div>
-            {s.sub && <div className="mt-1 truncate text-xs text-zinc-500">{s.sub}</div>}
+            <div className="mt-2 font-mono text-2xl font-semibold text-foreground">{s.value}</div>
+            {s.sub && <div className="mt-1 truncate text-xs text-muted-foreground">{s.sub}</div>}
           </div>
         ))}
       </div>
 
       {stats.engine.last_error && (
-        <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-4 text-xs text-red-300">
+        <div className="rounded-xl border border-down/30 bg-red-500/5 p-4 text-xs text-red-300">
           Last engine error: {stats.engine.last_error}
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-zinc-800">
-        <table className="w-full bg-zinc-900/60 text-sm">
+      <div className="overflow-hidden rounded-xl border border-border">
+        <table className="w-full bg-card/60 text-sm">
           <thead>
-            <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+            <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
               <th className="px-3 py-2.5">User</th>
               <th className="px-3 py-2.5">Role</th>
               <th className="px-3 py-2.5">Status</th>
               <th className="px-3 py-2.5">Joined</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-zinc-800/60">
+          <tbody className="divide-y divide-border/60">
             {users.map((u) => (
-              <tr key={u.id} className="text-zinc-300">
-                <td className="px-3 py-2.5 text-zinc-100">{u.email}</td>
+              <tr key={u.id} className="text-foreground/80">
+                <td className="px-3 py-2.5 text-foreground">{u.email}</td>
                 <td className="px-3 py-2.5">
-                  <span className="rounded border border-amber-500/30 bg-amber-500/10 px-1.5 py-0.5 text-xs font-medium uppercase text-amber-400">
+                  <span className="rounded border border-warn/30 bg-warn-soft px-1.5 py-0.5 text-xs font-medium uppercase text-warn">
                     {u.role}
                   </span>
                 </td>
                 <td className="px-3 py-2.5">
                   <StatusBadge status={u.is_active ? "active" : "error"} />
                 </td>
-                <td className="px-3 py-2.5 font-mono text-xs text-zinc-500">{new Date(u.created_at).toLocaleDateString()}</td>
+                <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{new Date(u.created_at).toLocaleDateString()}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-zinc-800">
-        <div className="border-b border-zinc-800 bg-zinc-900/60 px-3 py-2 text-xs uppercase tracking-wide text-zinc-500">
+      <div className="overflow-hidden rounded-xl border border-border">
+        <div className="border-b border-border bg-card/60 px-3 py-2 text-xs uppercase tracking-wide text-muted-foreground">
           All Copiers ({copiers.length})
         </div>
-        <table className="w-full bg-zinc-900/60 text-sm">
-          <tbody className="divide-y divide-zinc-800/60">
+        <table className="w-full bg-card/60 text-sm">
+          <tbody className="divide-y divide-border/60">
             {copiers.map((c) => (
-              <tr key={c.id} className="text-zinc-300">
-                <td className="px-3 py-2.5 font-medium text-zinc-100">{c.name}</td>
-                <td className="px-3 py-2.5 text-xs text-zinc-500">{c.owner}</td>
-                <td className="px-3 py-2.5 text-xs text-zinc-500">master: {c.master_label}</td>
+              <tr key={c.id} className="text-foreground/80">
+                <td className="px-3 py-2.5 font-medium text-foreground">{c.name}</td>
+                <td className="px-3 py-2.5 text-xs text-muted-foreground">{c.owner}</td>
+                <td className="px-3 py-2.5 text-xs text-muted-foreground">master: {c.master_label}</td>
                 <td className="px-3 py-2.5 text-right"><StatusBadge status={c.status} /></td>
               </tr>
             ))}
             {copiers.length === 0 && (
               <tr>
-                <td className="px-3 py-4 text-center text-sm text-zinc-500">No copiers on the platform</td>
+                <td className="px-3 py-4 text-center text-sm text-muted-foreground">No copiers on the platform</td>
               </tr>
             )}
           </tbody>

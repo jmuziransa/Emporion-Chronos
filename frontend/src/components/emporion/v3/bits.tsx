@@ -55,8 +55,8 @@ export interface MetricItem {
 }
 
 const CHART_TOOLTIP: CSSProperties = {
-  background: "#18181b",
-  border: "1px solid #3f3f46",
+  background: "#221f19",
+  border: "1px solid #443d2e",
   borderRadius: 8,
   fontSize: 12,
 };
@@ -111,10 +111,10 @@ export function SectionHeader({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-2.5">
-        {icon && <span className="mt-0.5 text-amber-400">{icon}</span>}
+        {icon && <span aria-hidden="true" className="mt-0.5 text-warn">{icon}</span>}
         <div>
-          <h2 className="text-lg font-semibold text-zinc-100">{title}</h2>
-          {sub && <p className="text-sm text-zinc-500">{sub}</p>}
+          <h2 className="text-lg font-semibold leading-snug tracking-tight text-foreground">{title}</h2>
+          {sub && <p className="mt-0.5 text-sm leading-5 text-muted-foreground">{sub}</p>}
         </div>
       </div>
       {action}
@@ -132,14 +132,14 @@ export function KVRow({
   tone?: MetricTone;
 }) {
   return (
-    <div className="flex items-center justify-between border-b border-zinc-800/60 py-1.5 text-sm last:border-0">
-      <span className="text-zinc-500">{label}</span>
+    <div className="flex items-center justify-between border-b border-border py-1.5 text-sm last:border-0">
+      <span className="text-muted-foreground">{label}</span>
       <span
         className={cn(
           "font-mono tabular-nums",
-          tone === "up" && "text-emerald-400",
-          tone === "down" && "text-red-400",
-          (!tone || tone === "neutral") && "text-zinc-200"
+          tone === "up" && "text-up",
+          tone === "down" && "text-down",
+          (!tone || tone === "neutral") && "text-foreground/90"
         )}
       >
         {value}
@@ -159,21 +159,21 @@ export function MetricGrid({ items, cols = 4 }: { items: MetricItem[]; cols?: 2 
       )}
     >
       {items.map((m) => (
-        <div key={m.label} className="rounded-lg border border-zinc-800 bg-zinc-900/60 px-3 py-2">
-          <div className="text-[10px] font-medium uppercase tracking-wider text-zinc-500">
+        <div key={m.label} className="rounded-lg border border-border bg-card/60 px-3 py-2">
+          <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
             {m.label}
           </div>
           <div
             className={cn(
               "mt-1 font-mono text-lg font-semibold tabular-nums",
-              m.tone === "up" && "text-emerald-400",
-              m.tone === "down" && "text-red-400",
-              (!m.tone || m.tone === "neutral") && "text-zinc-100"
+              m.tone === "up" && "text-up",
+              m.tone === "down" && "text-down",
+              (!m.tone || m.tone === "neutral") && "text-foreground"
             )}
           >
             {m.value}
           </div>
-          {m.sub && <div className="mt-0.5 text-[11px] text-zinc-500">{m.sub}</div>}
+          {m.sub && <div className="mt-0.5 text-[11px] text-muted-foreground">{m.sub}</div>}
         </div>
       ))}
     </div>
@@ -198,16 +198,16 @@ export function EquityChart({
     <div style={{ height }}>
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: 0 }}>
-          <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
+          <CartesianGrid stroke="#2d2921" strokeDasharray="3 3" />
           <XAxis
             dataKey="t"
-            stroke="#52525b"
+            stroke="#867d68"
             fontSize={10}
             tickLine={false}
             minTickGap={48}
           />
           <YAxis
-            stroke="#52525b"
+            stroke="#867d68"
             fontSize={10}
             tickLine={false}
             domain={["auto", "auto"]}
@@ -216,7 +216,7 @@ export function EquityChart({
           />
           <Tooltip
             contentStyle={CHART_TOOLTIP}
-            labelStyle={{ color: "#a1a1aa" }}
+            labelStyle={{ color: "#b3ab99" }}
             formatter={(v) => [fmtNum(Number(v), 2), "Equity"]}
           />
           <Line
@@ -251,16 +251,16 @@ export function DrawdownChart({
               <stop offset="100%" stopColor="#ef4444" stopOpacity={0.35} />
             </linearGradient>
           </defs>
-          <CartesianGrid stroke="#27272a" strokeDasharray="3 3" />
+          <CartesianGrid stroke="#2d2921" strokeDasharray="3 3" />
           <XAxis
             dataKey="t"
-            stroke="#52525b"
+            stroke="#867d68"
             fontSize={10}
             tickLine={false}
             minTickGap={48}
           />
           <YAxis
-            stroke="#52525b"
+            stroke="#867d68"
             fontSize={10}
             tickLine={false}
             domain={["auto", 0]}
@@ -269,7 +269,7 @@ export function DrawdownChart({
           />
           <Tooltip
             contentStyle={CHART_TOOLTIP}
-            labelStyle={{ color: "#a1a1aa" }}
+            labelStyle={{ color: "#b3ab99" }}
             formatter={(v) => [`${fmtNum(Number(v), 2)}%`, "Drawdown"]}
           />
           <Area
@@ -311,10 +311,10 @@ export function TradesTable({
     );
   }
   return (
-    <div className={cn("overflow-auto rounded-lg border border-zinc-800", maxHeight)}>
+    <div className={cn("overflow-auto rounded-lg border border-border", maxHeight)}>
       <table className="w-full text-sm">
-        <thead className="sticky top-0 bg-zinc-900">
-          <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wider text-zinc-500">
+        <thead className="sticky top-0 bg-card">
+          <tr className="border-b border-border text-left text-xs uppercase tracking-wider text-muted-foreground">
             <th className="px-3 py-2 font-medium">Side</th>
             <th className="px-3 py-2 font-medium">Entry</th>
             <th className="px-3 py-2 font-medium">Entry px</th>
@@ -327,19 +327,19 @@ export function TradesTable({
         </thead>
         <tbody>
           {trades.map((t, i) => (
-            <tr key={i} className="border-b border-zinc-800/50 last:border-0">
+            <tr key={i} className="border-b border-border/50 last:border-0">
               <td className="px-3 py-2">
                 <SideTag side={t.side} />
               </td>
-              <td className="px-3 py-2 text-xs text-zinc-400">{shortTs(t.entry_ts)}</td>
-              <td className="px-3 py-2 font-mono text-xs tabular-nums text-zinc-300">
+              <td className="px-3 py-2 text-xs text-muted-foreground">{shortTs(t.entry_ts)}</td>
+              <td className="px-3 py-2 font-mono text-xs tabular-nums text-foreground/80">
                 {fmtNum(t.entry_price, priceDigits(t.entry_price))}
               </td>
-              <td className="px-3 py-2 text-xs text-zinc-400">{shortTs(t.exit_ts)}</td>
-              <td className="px-3 py-2 font-mono text-xs tabular-nums text-zinc-300">
+              <td className="px-3 py-2 text-xs text-muted-foreground">{shortTs(t.exit_ts)}</td>
+              <td className="px-3 py-2 font-mono text-xs tabular-nums text-foreground/80">
                 {fmtNum(t.exit_price, priceDigits(t.exit_price))}
               </td>
-              <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-zinc-300">
+              <td className="px-3 py-2 text-right font-mono text-xs tabular-nums text-foreground/80">
                 {fmtNum(t.size, 2)}
               </td>
               <td className="px-3 py-2 text-right">
@@ -385,12 +385,12 @@ export function JsonEditor({
   return (
     <div className={cn("space-y-1.5", className)}>
       <div className="flex items-center justify-between">
-        <span className="text-xs font-medium uppercase tracking-wider text-zinc-500">JSON</span>
+        <span className="text-xs font-medium uppercase tracking-wider text-muted-foreground">JSON</span>
         <Button
           type="button"
           size="sm"
           variant="outline"
-          className="h-6 border-zinc-700 px-2 text-xs"
+          className="h-6 border-input px-2 text-xs"
           onClick={format}
         >
           <Braces className="mr-1 h-3 w-3" /> Format
@@ -407,10 +407,10 @@ export function JsonEditor({
         }}
         className={cn(
           "font-mono text-xs",
-          err ? "border-red-500/60 focus-visible:ring-red-500/20" : ""
+          err ? "border-down/60 focus-visible:ring-down/20" : ""
         )}
       />
-      {err && <p className="text-xs text-red-400">{err}</p>}
+      {err && <p className="text-xs text-down">{err}</p>}
     </div>
   );
 }
@@ -425,10 +425,10 @@ export function EmptyState({
   icon?: ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-zinc-800 bg-zinc-900/40 p-8 text-center">
-      {icon && <div className="mb-2 text-zinc-600">{icon}</div>}
-      <p className="text-sm font-medium text-zinc-300">{title}</p>
-      {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
+    <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border bg-card/40 p-8 text-center">
+      {icon && <div className="mb-2 text-muted-foreground/60">{icon}</div>}
+      <p className="text-sm font-medium text-foreground/80">{title}</p>
+      {hint && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
     </div>
   );
 }
