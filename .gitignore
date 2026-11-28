@@ -1,0 +1,33 @@
+# Emporion-Chronos
+# ----------------
+
+# Python / backend
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+*.db
+*.db-wal
+*.db-shm
+backend/.secrets/
+backend/.env
+
+# Node / frontend
+node_modules/
+.next/
+out/
+build/
+frontend/.env*.local
+*.tsbuildinfo
+next-env.d.ts
+
+# OS / editor
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+
+# logs
+*.log

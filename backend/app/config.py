@@ -1,0 +1,68 @@
+"""Application settings (env-driven, EMPORION_ prefix)."""
+from __future__ import annotations
+
+import os
+import secrets
+from pathlib import Path
+
+from pydantic_settings import BaseSettings
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class Settings(BaseSettings):
+    # --- core ---
+    app_name: str = "Emporion-Chronos API"
+    version: str = "1.0.0"
+    db_path: str = str(BASE_DIR / "emporion.db")
+    seed_demo: bool = True  # seed demo user/accounts/copier on fresh DB (set 0 to disable)
+
+    # --- auth ---
+    jwt_secret: str = ""  # generated & persisted for dev when empty
+    jwt_ttl_min: int = 15
+    refresh_ttl_days: int = 7
+    encryption_key: str = ""  # Fernet key; generated & persisted for dev when empty
+
+    # --- engine ---
+    engine_interval_sec: float = 2.0
+    engine_enabled: bool = True
+
+    # --- brokers ---
+    mt5_base_url: str = "http://localhost:8888"  # mt5-httpapi nginx endpoint
+    tradelocker_base_url: str = "https://api.tradelocker.com"
+    matchtrader_base_url: str = "https://api.match-trader.com"
+
+    # --- CORS (frontend dev servers) ---
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+
+    class Config:
+        env_prefix = "EMPORION_"
+        env_file = str(BASE_DIR / ".env")
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
+
+
+def _ensure_dev_secret(path: Path, label: str) -> str:
+    """Dev convenience: persist a generated secret so restarts keep sessions valid.
+    Production MUST set the env var instead."""
+    if path.exists():
+        return path.read_text().strip()
+    val = secrets.token_urlsafe(48)
+    path.write_text(val)
+    try:
+        os.chmod(path, 0o600)
+    except OSError:
+        pass
+    return val
+
+
+settings = Settings()
+
+_secrets_dir = BASE_DIR / ".secrets"
+_secrets_dir.mkdir(exist_ok=True)
+if not settings.jwt_secret:
+    settings.jwt_secret = _ensure_dev_secret(_secrets_dir / "jwt_secret.txt", "jwt")
+if not settings.encryption_key:
+    settings.encryption_key = _ensure_dev_secret(_secrets_dir / "encryption_key.txt", "fernet")

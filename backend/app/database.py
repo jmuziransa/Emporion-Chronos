@@ -1,0 +1,316 @@
+"""SQLite (WAL) data layer — thin DAL, Postgres-swappable later.
+
+Single source of truth for users, broker-account bindings, copiers,
+orders/positions/deals mirrors, copy links, copier logs, events and equity
+snapshots.  The engine and the REST API both go through this module.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+import threading
+import uuid
+from contextlib import contextmanager
+from datetime import datetime, timezone
+
+from .config import settings
+
+_SCHEMA = """
+CREATE TABLE IF NOT EXISTS users (
+  id            TEXT PRIMARY KEY,
+  email         TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  role          TEXT NOT NULL DEFAULT 'user',
+  is_active     INTEGER NOT NULL DEFAULT 1,
+  created_at    TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS refresh_tokens (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,
+  token_hash TEXT UNIQUE NOT NULL,
+  expires_at TEXT NOT NULL,
+  revoked    INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS api_keys (
+  id         TEXT PRIMARY KEY,
+  user_id    TEXT NOT NULL,
+  key_hash   TEXT UNIQUE NOT NULL,
+  label      TEXT,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS broker_accounts (
+  id                TEXT PRIMARY KEY,
+  user_id           TEXT NOT NULL,
+  platform          TEXT NOT NULL,           -- paper | mt5 | tradelocker | matchtrader
+  label             TEXT NOT NULL,
+  login_ref         TEXT,                    -- account login / external ref (safe to display)
+  credentials_enc   TEXT,                    -- Fernet-encrypted JSON
+  status            TEXT NOT NULL DEFAULT 'connected',
+  currency          TEXT NOT NULL DEFAULT 'USD',
+  initial_balance   REAL NOT NULL DEFAULT 0,
+  balance           REAL NOT NULL DEFAULT 0,
+  equity            REAL NOT NULL DEFAULT 0,
+  last_synced_at    TEXT,
+  created_at        TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS copiers (
+  id                      TEXT PRIMARY KEY,
+  user_id                 TEXT NOT NULL,
+  name                    TEXT NOT NULL,
+  master_account_id       TEXT NOT NULL,
+  status                  TEXT NOT NULL DEFAULT 'paused',   -- active | paused
+  risk_type               TEXT NOT NULL,                    -- fixed_lot | lot_multiplier | balance_multiplier | fixed_balance_multiplier | risk_percent
+  risk_params             TEXT NOT NULL DEFAULT '{}',
+  copy_sl                 INTEGER NOT NULL DEFAULT 1,
+  copy_tp                 INTEGER NOT NULL DEFAULT 1,
+  copy_pending            INTEGER NOT NULL DEFAULT 0,
+  reverse_mode            INTEGER NOT NULL DEFAULT 0,
+  min_lot                 REAL,
+  max_lot                 REAL,
+  max_deviation           REAL NOT NULL DEFAULT 20,
+  symbol_map              TEXT NOT NULL DEFAULT '{}',
+  symbol_filter           TEXT NOT NULL DEFAULT '{}',
+  trading_hours           TEXT NOT NULL DEFAULT '[]',
+  custom_comment          TEXT,
+  custom_magic            TEXT,
+  copy_expiry_min         INTEGER NOT NULL DEFAULT 0,
+  strict_close            INTEGER NOT NULL DEFAULT 1,
+  copy_existing_on_create INTEGER NOT NULL DEFAULT 0,
+  equity_guard            TEXT NOT NULL DEFAULT '{}',
+  created_at              TEXT NOT NULL,
+  updated_at              TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS copier_followers (
+  id              TEXT PRIMARY KEY,
+  copier_id       TEXT NOT NULL,
+  account_id      TEXT NOT NULL,
+  enabled         INTEGER NOT NULL DEFAULT 1,
+  risk_override   TEXT,
+  created_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS orders (
+  id              TEXT PRIMARY KEY,
+  user_id         TEXT NOT NULL,
+  account_id      TEXT NOT NULL,
+  client_order_id TEXT,
+  symbol          TEXT NOT NULL,
+  side            TEXT NOT NULL,             -- buy | sell
+  order_type      TEXT NOT NULL DEFAULT 'market',  -- market | limit | stop
+  volume          REAL NOT NULL,
+  price           REAL,
+  sl              REAL,
+  tp              REAL,
+  status          TEXT NOT NULL,             -- filled | rejected | canceled | expired
+  broker_ticket   TEXT,
+  filled_price    REAL,
+  filled_volume   REAL,
+  source          TEXT NOT NULL DEFAULT 'manual',  -- manual | copier
+  copier_id       TEXT,
+  copy_link_id    TEXT,
+  reason          TEXT,
+  created_at      TEXT NOT NULL,
+  updated_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS positions (
+  id             TEXT PRIMARY KEY,
+  user_id        TEXT NOT NULL,
+  account_id     TEXT NOT NULL,
+  broker_ticket  TEXT,
+  symbol         TEXT NOT NULL,
+  side           TEXT NOT NULL,
+  volume         REAL NOT NULL,
+  open_price     REAL NOT NULL,
+  sl             REAL,
+  tp             REAL,
+  current_price  REAL,
+  profit         REAL NOT NULL DEFAULT 0,
+  status         TEXT NOT NULL DEFAULT 'open',   -- open | closed
+  close_price    REAL,
+  closed_at      TEXT,
+  realized       REAL,
+  source         TEXT NOT NULL DEFAULT 'manual',
+  copier_id      TEXT,
+  copy_link_id   TEXT,
+  opened_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS copy_links (
+  id                   TEXT PRIMARY KEY,
+  copier_id            TEXT NOT NULL,
+  follower_account_id  TEXT NOT NULL,
+  master_ref           TEXT NOT NULL,        -- master position ticket / id
+  master_symbol        TEXT,
+  master_side          TEXT,
+  master_volume        REAL,
+  order_id             TEXT,
+  position_id          TEXT,
+  symbol               TEXT,
+  side                 TEXT,
+  volume               REAL,
+  sl_sent              REAL,
+  tp_sent              REAL,
+  status               TEXT NOT NULL,        -- planned | sent | confirmed | failed | skipped | closed
+  detail               TEXT,
+  created_at           TEXT NOT NULL,
+  updated_at           TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS deals (
+  id          TEXT PRIMARY KEY,
+  account_id  TEXT NOT NULL,
+  user_id     TEXT NOT NULL,
+  position_id TEXT,
+  symbol      TEXT NOT NULL,
+  side        TEXT NOT NULL,
+  volume      REAL NOT NULL,
+  price       REAL NOT NULL,
+  profit      REAL NOT NULL DEFAULT 0,
+  commission  REAL NOT NULL DEFAULT 0,
+  swap        REAL NOT NULL DEFAULT 0,
+  kind        TEXT NOT NULL DEFAULT 'exit',  -- entry | exit
+  ts          TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS events (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id    TEXT,
+  type       TEXT NOT NULL,
+  payload    TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS equity_snapshots (
+  id         INTEGER PRIMARY KEY AUTOINCREMENT,
+  account_id TEXT NOT NULL,
+  balance    REAL,
+  equity     REAL,
+  ts         TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS copier_logs (
+  id                   INTEGER PRIMARY KEY AUTOINCREMENT,
+  copier_id            TEXT NOT NULL,
+  follower_account_id  TEXT,
+  action               TEXT NOT NULL,
+  detail               TEXT,
+  status               TEXT NOT NULL,        -- ok | failed | skipped
+  created_at           TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS engine_state (
+  key   TEXT PRIMARY KEY,
+  value TEXT NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS ix_orders_coid     ON orders(user_id, client_order_id);
+CREATE INDEX IF NOT EXISTS ix_positions_acc   ON positions(account_id, status);
+CREATE INDEX IF NOT EXISTS ix_links_copier    ON copy_links(copier_id, master_ref);
+CREATE INDEX IF NOT EXISTS ix_links_follow    ON copy_links(follower_account_id);
+CREATE INDEX IF NOT EXISTS ix_events_user     ON events(user_id, id);
+CREATE INDEX IF NOT EXISTS ix_deals_acc       ON deals(account_id, ts);
+CREATE INDEX IF NOT EXISTS ix_eq_acc          ON equity_snapshots(account_id, ts);
+CREATE INDEX IF NOT EXISTS ix_clogs_copier    ON copier_logs(copier_id, id);
+"""
+
+
+def now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+class Database:
+    """Tiny thread-safe SQLite DAL."""
+
+    def __init__(self, path: str | None = None):
+        self.path = path or settings.db_path
+        self._lock = threading.RLock()
+        self._conn = sqlite3.connect(self.path, check_same_thread=False)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA journal_mode=WAL")
+        self._conn.execute("PRAGMA foreign_keys=ON")
+        self._conn.executescript(_SCHEMA)
+        self._conn.commit()
+
+    # --- low level ---
+    def execute(self, sql: str, params: tuple | list = ()) -> sqlite3.Cursor:
+        with self._lock:
+            cur = self._conn.execute(sql, params)
+            self._conn.commit()
+            return cur
+
+    def query(self, sql: str, params: tuple | list = ()) -> list[sqlite3.Row]:
+        with self._lock:
+            return self._conn.execute(sql, params).fetchall()
+
+    def one(self, sql: str, params: tuple | list = ()) -> sqlite3.Row | None:
+        with self._lock:
+            return self._conn.execute(sql, params).fetchone()
+
+    @contextmanager
+    def tx(self):
+        with self._lock:
+            try:
+                yield self._conn
+                self._conn.commit()
+            except Exception:
+                self._conn.rollback()
+                raise
+
+    # --- helpers ---
+    @staticmethod
+    def j(obj) -> str:
+        return json.dumps(obj, separators=(",", ":"))
+
+    @staticmethod
+    def pj(text: str | None, default):
+        if not text:
+            return default
+        try:
+            return json.loads(text)
+        except (ValueError, TypeError):
+            return default
+
+    # --- engine state kv ---
+    def get_state(self, key: str, default=None):
+        row = self.one("SELECT value FROM engine_state WHERE key=?", (key,))
+        return row["value"] if row else default
+
+    def set_state(self, key: str, value: str):
+        self.execute(
+            "INSERT INTO engine_state(key,value) VALUES(?,?) "
+            "ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+            (key, value),
+        )
+
+    def close(self):
+        with self._lock:
+            self._conn.close()
+
+
+# ---------------------------------------------------------------- users
+def create_user(db: Database, email: str, password_hash: str, role: str = "user") -> sqlite3.Row:
+    uid = new_id()
+    db.execute(
+        "INSERT INTO users(id,email,password_hash,role,created_at) VALUES(?,?,?,?,?)",
+        (uid, email.lower().strip(), password_hash, role, now()),
+    )
+    return db.one("SELECT * FROM users WHERE id=?", (uid,))
+
+
+def get_user_by_email(db: Database, email: str) -> sqlite3.Row | None:
+    return db.one("SELECT * FROM users WHERE email=?", (email.lower().strip(),))
+
+
+def get_user(db: Database, user_id: str) -> sqlite3.Row | None:
+    return db.one("SELECT * FROM users WHERE id=?", (user_id,))

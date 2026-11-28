@@ -1,0 +1,33 @@
+# Emporion Chronos — local orchestration (optional)
+# Start both services with: docker compose up --build
+# (or just run each service natively — see README.md)
+
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      EMPORION_SEED_DEMO: "1"
+      EMPORION_DB_PATH: /data/emporion.db
+      # set real secrets in production:
+      # EMPORION_JWT_SECRET: change-me
+      # EMPORION_ENCRYPTION_KEY: change-me
+    volumes:
+      - backend-data:/data
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      BACKEND_URL: http://backend:8000
+    depends_on:
+      - backend
+
+volumes:
+  backend-data:

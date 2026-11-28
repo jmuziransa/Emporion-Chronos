@@ -1,0 +1,6 @@
+[
+  {"ts": "", "source": "Emporion Chronos", "title": "Welcome to Emporion Chronos", "summary": "Your cross-platform trade copier is running. Bind accounts, create a copier, and mirror trades across platforms.", "tag": "platform", "sample": true},
+  {"title": "Paper trading sandbox", "summary": "All demo accounts trade against the built-in paper broker — deterministic prices, instant fills, zero risk. Perfect for testing copier configurations before going live.", "source": "Emporion Chronos", "tag": "guide", "sample": true},
+  {"title": "MT5 integration ready", "summary": "Connect MetaTrader 5 accounts through a running mt5-httpapi instance (see backend README) — REST routing per broker/account, bearer auth, and safe retries with client_order_id idempotency.", "source": "Emporion Chronos", "tag": "integration", "sample": true},
+  {"title": "Wire a real news feed", "summary": "This list is sample data. Replace backend/app/data/news.json or connect a market-news provider (e.g. your broker's news API) to stream live headlines here.", "source": "Emporion Chronos", "tag": "how-to", "sample": true}
+]

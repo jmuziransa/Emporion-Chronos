@@ -1,0 +1,413 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { api, fmtNum } from "@/lib/api";
+import type { BrokerAccount, Order, Position } from "@/lib/types";
+import { SideTag, ProfitCell, StatusBadge, EmptyState, SkeletonRows } from "./bits";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { toast } from "sonner";
+import { ArrowDownUp, Pencil, Send, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+
+const SYMBOLS = ["EURUSD", "GBPUSD", "USDJPY", "XAUUSD", "BTCUSD", "US30", "NAS100"];
+
+export function TradeView() {
+  const [accounts, setAccounts] = useState<BrokerAccount[]>([]);
+  const [positions, setPositions] = useState<Position[] | null>(null);
+  const [orders, setOrders] = useState<Order[] | null>(null);
+  const [accountId, setAccountId] = useState("");
+  const [symbol, setSymbol] = useState("EURUSD");
+  const [side, setSide] = useState<"buy" | "sell">("buy");
+  const [orderType, setOrderType] = useState("market");
+  const [volume, setVolume] = useState("0.10");
+  const [price, setPrice] = useState("");
+  const [sl, setSl] = useState("");
+  const [tp, setTp] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [modifyPos, setModifyPos] = useState<Position | null>(null);
+  const [modSl, setModSl] = useState("");
+  const [modTp, setModTp] = useState("");
+
+  const load = async () => {
+    const [ac, ps, od] = await Promise.all([
+      api.get<{ accounts: BrokerAccount[] }>("accounts"),
+      api.get<{ positions: Position[] }>("positions"),
+      api.get<{ orders: Order[] }>("orders?limit=50"),
+    ]);
+    if (ac.ok) {
+      setAccounts(ac.data.accounts);
+      if (!accountId && ac.data.accounts.length) setAccountId(ac.data.accounts[0].id);
+    }
+    if (ps.ok) setPositions(ps.data.positions);
+    if (od.ok) setOrders(od.data.orders);
+  };
+  useEffect(() => {
+    const initial = setTimeout(load, 0); // deferred fetch-on-mount
+    const t = setInterval(load, 4000);
+    return () => {
+      clearTimeout(initial);
+      clearInterval(t);
+    };
+  }, [accountId]);
+
+  const place = async () => {
+    if (!accountId) {
+      toast.error("Bind an account first");
+      return;
+    }
+    setBusy(true);
+    const coid = `ui-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const res = await api.post<{ order?: Order; risk_blocked?: boolean; risk?: { detail: string }; duplicate?: boolean; detail?: string }>(
+      "orders",
+      {
+        account_id: accountId,
+        symbol,
+        side,
+        order_type: orderType,
+        volume: parseFloat(volume) || 0.1,
+        price: orderType === "market" ? null : parseFloat(price) || null,
+        sl: sl ? parseFloat(sl) : null,
+        tp: tp ? parseFloat(tp) : null,
+        client_order_id: coid,
+      }
+    );
+    setBusy(false);
+    if (res.ok) {
+      const d = res.data as { risk_blocked?: boolean; risk?: { detail: string }; order?: Order; duplicate?: boolean };
+      if (d.risk_blocked) {
+        toast.error(`Blocked by risk engine — ${d.risk?.detail || "risk limits"}`);
+      } else if (d.duplicate) {
+        toast.info("Duplicate order — already placed (idempotency)");
+      } else {
+        toast.success(`${side.toUpperCase()} ${volume} ${symbol} submitted`);
+      }
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Order failed");
+    }
+  };
+
+  const closePos = async (p: Position, partial?: boolean) => {
+    let vol: number | undefined;
+    if (partial) {
+      const input = prompt(`Close volume (position has ${p.volume}):`, String(p.volume / 2));
+      if (input === null) return;
+      vol = parseFloat(input) || undefined;
+    }
+    const res = await api.post(`positions/${p.id}/close`, vol ? { volume: vol } : {});
+    if (res.ok) {
+      toast.success("Position closed");
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Close failed");
+    }
+  };
+
+  const reversePos = async (p: Position) => {
+    const res = await api.post(`positions/${p.id}/reverse`);
+    if (res.ok) {
+      toast.success("Position reversed");
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Reverse failed");
+    }
+  };
+
+  const saveModify = async () => {
+    if (!modifyPos) return;
+    const res = await api.post(`positions/${modifyPos.id}/modify`, {
+      sl: modSl ? parseFloat(modSl) : null,
+      tp: modTp ? parseFloat(modTp) : null,
+    });
+    if (res.ok) {
+      toast.success("SL/TP updated");
+      setModifyPos(null);
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Modify failed");
+    }
+  };
+
+  const accLabel = (id: string) => accounts.find((a) => a.id === id)?.label || id.slice(0, 8);
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h2 className="text-lg font-semibold text-zinc-100">Trade Terminal</h2>
+        <p className="text-sm text-zinc-500">
+          Manual orders with idempotency keys — or let your copiers mirror them everywhere.
+        </p>
+      </div>
+
+      <div className="grid gap-6 lg:grid-cols-3">
+        {/* order ticket */}
+        <div className="rounded-xl border border-zinc-800 bg-zinc-900/60 p-5">
+          <h3 className="mb-4 text-sm font-semibold text-zinc-200">Order Ticket</h3>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-zinc-300">Account</Label>
+              <Select value={accountId} onValueChange={setAccountId}>
+                <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                  <SelectValue placeholder="Choose account…" />
+                </SelectTrigger>
+                <SelectContent className="border-zinc-800 bg-zinc-950">
+                  {accounts.map((a) => (
+                    <SelectItem key={a.id} value={a.id}>
+                      {a.label} ({fmtNum(a.equity, 0)})
+                    </SelectItem>
+                  ))}
+                  {accounts.length === 0 && <SelectItem value="none" disabled>No accounts</SelectItem>}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="space-y-2">
+              <Label className="text-zinc-300">Symbol</Label>
+              <Select value={symbol} onValueChange={setSymbol}>
+                <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-zinc-800 bg-zinc-950">
+                  {SYMBOLS.map((s) => (
+                    <SelectItem key={s} value={s}>
+                      {s}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                onClick={() => setSide("buy")}
+                className={`rounded-lg border py-2.5 text-sm font-bold uppercase transition ${
+                  side === "buy"
+                    ? "border-emerald-500 bg-emerald-500/15 text-emerald-400"
+                    : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                Buy
+              </button>
+              <button
+                onClick={() => setSide("sell")}
+                className={`rounded-lg border py-2.5 text-sm font-bold uppercase transition ${
+                  side === "sell"
+                    ? "border-red-500 bg-red-500/15 text-red-400"
+                    : "border-zinc-800 bg-zinc-900 text-zinc-500 hover:text-zinc-300"
+                }`}
+              >
+                Sell
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-zinc-300">Type</Label>
+                <Select value={orderType} onValueChange={setOrderType}>
+                  <SelectTrigger className="border-zinc-800 bg-zinc-900">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="border-zinc-800 bg-zinc-950">
+                    <SelectItem value="market">Market</SelectItem>
+                    <SelectItem value="limit">Limit</SelectItem>
+                    <SelectItem value="stop">Stop</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-2">
+                <Label className="text-zinc-300">Volume (lots)</Label>
+                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.01" value={volume} onChange={(e) => setVolume(e.target.value)} />
+              </div>
+            </div>
+            {orderType !== "market" && (
+              <div className="space-y-2">
+                <Label className="text-zinc-300">Price</Label>
+                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="0.00" />
+              </div>
+            )}
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-2">
+                <Label className="text-zinc-300">Stop-Loss</Label>
+                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={sl} onChange={(e) => setSl(e.target.value)} placeholder="optional" />
+              </div>
+              <div className="space-y-2">
+                <Label className="text-zinc-300">Take-Profit</Label>
+                <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={tp} onChange={(e) => setTp(e.target.value)} placeholder="optional" />
+              </div>
+            </div>
+            <Button onClick={place} disabled={busy} className="w-full bg-amber-500 font-semibold text-zinc-950 hover:bg-amber-400">
+              <Send className="mr-1 h-4 w-4" /> {busy ? "Sending…" : `Send ${side.toUpperCase()} ${symbol}`}
+            </Button>
+          </div>
+        </div>
+
+        {/* positions + orders */}
+        <div className="space-y-6 lg:col-span-2">
+          <Tabs defaultValue="positions">
+            <TabsList className="bg-zinc-900">
+              <TabsTrigger value="positions" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">
+                Open Positions ({positions?.length ?? 0})
+              </TabsTrigger>
+              <TabsTrigger value="orders" className="data-[state=active]:bg-amber-500/15 data-[state=active]:text-amber-300">
+                Order History
+              </TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="positions" className="mt-3">
+              <div className="overflow-hidden rounded-xl border border-zinc-800">
+                {positions === null ? (
+                  <div className="bg-zinc-900/60 p-4">
+                    <SkeletonRows rows={3} />
+                  </div>
+                ) : positions.length === 0 ? (
+                  <div className="bg-zinc-900/60 p-4">
+                    <EmptyState title="No open positions" hint="Use the ticket or let a copier trade for you" />
+                  </div>
+                ) : (
+                  <table className="w-full bg-zinc-900/60 text-sm">
+                    <thead>
+                      <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+                        <th className="px-3 py-2.5">Symbol</th>
+                        <th className="px-3 py-2.5">Side</th>
+                        <th className="px-3 py-2.5">Volume</th>
+                        <th className="px-3 py-2.5">Open</th>
+                        <th className="px-3 py-2.5">SL / TP</th>
+                        <th className="px-3 py-2.5 text-right">P/L</th>
+                        <th className="px-3 py-2.5 text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/60">
+                      {positions.map((p) => (
+                        <tr key={p.id} className="text-zinc-300">
+                          <td className="px-3 py-2.5">
+                            <div className="font-medium text-zinc-100">{p.symbol}</div>
+                            <div className="text-[10px] text-zinc-500">{accLabel(p.account_id)}{p.source === "copier" && " · copied"}</div>
+                          </td>
+                          <td className="px-3 py-2.5"><SideTag side={p.side} /></td>
+                          <td className="px-3 py-2.5 font-mono">{fmtNum(p.volume)}</td>
+                          <td className="px-3 py-2.5 font-mono">{fmtNum(p.open_price, 5)}</td>
+                          <td className="px-3 py-2.5 font-mono text-xs">
+                            <div>{p.sl ?? "—"}</div>
+                            <div>{p.tp ?? "—"}</div>
+                          </td>
+                          <td className="px-3 py-2.5 text-right"><ProfitCell value={p.profit} /></td>
+                          <td className="px-3 py-2.5">
+                            <div className="flex justify-end gap-1">
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Modify SL/TP"
+                                onClick={() => { setModifyPos(p); setModSl(String(p.sl ?? "")); setModTp(String(p.tp ?? "")); }}>
+                                <Pencil className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Partial close"
+                                onClick={() => closePos(p, true)}>
+                                <span className="text-xs font-bold">½</span>
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-red-400" title="Close"
+                                onClick={() => closePos(p)}>
+                                <X className="h-3.5 w-3.5" />
+                              </Button>
+                              <Button size="icon" variant="ghost" className="h-7 w-7 text-zinc-400 hover:text-amber-400" title="Reverse"
+                                onClick={() => reversePos(p)}>
+                                <ArrowDownUp className="h-3.5 w-3.5" />
+                              </Button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </TabsContent>
+
+            <TabsContent value="orders" className="mt-3">
+              <div className="max-h-96 overflow-y-auto rounded-xl border border-zinc-800">
+                {orders === null ? (
+                  <div className="bg-zinc-900/60 p-4">
+                    <SkeletonRows rows={4} />
+                  </div>
+                ) : orders.length === 0 ? (
+                  <div className="bg-zinc-900/60 p-4">
+                    <EmptyState title="No orders yet" />
+                  </div>
+                ) : (
+                  <table className="w-full bg-zinc-900/60 text-sm">
+                    <thead className="sticky top-0 bg-zinc-900">
+                      <tr className="border-b border-zinc-800 text-left text-xs uppercase tracking-wide text-zinc-500">
+                        <th className="px-3 py-2.5">Time</th>
+                        <th className="px-3 py-2.5">Symbol</th>
+                        <th className="px-3 py-2.5">Side</th>
+                        <th className="px-3 py-2.5">Volume</th>
+                        <th className="px-3 py-2.5">Status</th>
+                        <th className="px-3 py-2.5">Source</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-zinc-800/60">
+                      {orders.map((o) => (
+                        <tr key={o.id} className="text-zinc-300">
+                          <td className="px-3 py-2 font-mono text-xs text-zinc-500">
+                            {new Date(o.created_at).toLocaleTimeString()}
+                          </td>
+                          <td className="px-3 py-2 font-medium text-zinc-100">{o.symbol}</td>
+                          <td className="px-3 py-2"><SideTag side={o.side} /></td>
+                          <td className="px-3 py-2 font-mono">{fmtNum(o.volume)}</td>
+                          <td className="px-3 py-2">
+                            <div className="flex items-center gap-1">
+                              <StatusBadge status={o.status} />
+                              {o.reason && <span className="max-w-40 truncate text-[10px] text-zinc-500" title={o.reason}>{o.reason}</span>}
+                            </div>
+                          </td>
+                          <td className="px-3 py-2 text-xs text-zinc-500">{o.source}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </TabsContent>
+          </Tabs>
+        </div>
+      </div>
+
+      <Dialog open={!!modifyPos} onOpenChange={(o) => !o && setModifyPos(null)}>
+        <DialogContent className="border-zinc-800 bg-zinc-950 sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-zinc-100">
+              Modify {modifyPos?.symbol} — SL / TP
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <Label className="text-zinc-300">Stop-Loss</Label>
+              <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={modSl} onChange={(e) => setModSl(e.target.value)} />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-zinc-300">Take-Profit</Label>
+              <Input className="border-zinc-800 bg-zinc-900" type="number" step="0.00001" value={modTp} onChange={(e) => setModTp(e.target.value)} />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" className="border-zinc-800" onClick={() => setModifyPos(null)}>Cancel</Button>
+            <Button onClick={saveModify} className="bg-amber-500 text-zinc-950 hover:bg-amber-400">Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

@@ -1,0 +1,95 @@
+"""FastAPI application factory — Emporion-Chronos backend."""
+from __future__ import annotations
+
+import asyncio
+import contextlib
+from collections.abc import AsyncIterator
+from pathlib import Path
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from . import __version__
+from .api import ALL_ROUTERS
+from .brokers import build_registry
+from .config import settings
+from .database import Database
+from .engine.service import CopyEngine
+from .events import EventBus
+from .seed import seed_if_fresh
+
+
+def create_app(*, db_path: str | None = None, start_engine: bool = True,
+               seed: bool | None = None) -> FastAPI:
+    if db_path:
+        settings.db_path = db_path
+        Path(db_path).parent.mkdir(parents=True, exist_ok=True)
+
+    # singletons created once at app build (testable: engine started only on startup)
+    db = Database(settings.db_path)
+    bus = EventBus(db)
+    brokers = build_registry()
+    engine = CopyEngine(db, bus, brokers, settings_obj=settings)
+    do_seed = seed is None or seed
+
+    @contextlib.asynccontextmanager
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        bus.bind_loop(asyncio.get_running_loop())
+        if do_seed:
+            with contextlib.suppress(Exception):
+                await seed_if_fresh(db, bus, brokers)
+        if start_engine and settings.engine_enabled:
+            await engine.start()
+        yield
+        await engine.stop()
+        db.close()
+
+    app = FastAPI(
+        title=settings.app_name,
+        version=__version__,
+        description=(
+            "Emporion-Chronos — cross-platform trade copier. "
+            "Recovered & rebuilt from trading-bot; TradersConnect-parity features; "
+            "MT5 via mt5-httpapi."
+        ),
+        lifespan=lifespan,
+    )
+
+    app.state.db = db
+    app.state.bus = bus
+    app.state.brokers = brokers
+    app.state.engine = engine
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    for router in ALL_ROUTERS:
+        app.include_router(router)
+
+    @app.get("/health", tags=["system"])
+    async def health():
+        return {
+            "status": "ok",
+            "version": __version__,
+            "engine": engine.status(),
+        }
+
+    return app
+
+
+app = create_app()
+
+
+def main() -> None:  # pragma: no cover — manual launch helper
+    import uvicorn
+
+    uvicorn.run("app.main:app", host="0.0.0.0", port=8000, reload=False)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    main()

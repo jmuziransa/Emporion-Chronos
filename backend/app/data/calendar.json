@@ -1,0 +1,8 @@
+[
+  {"date": "", "recurring": "weekly", "day": "Thu", "time": "15:30", "event": "US Initial Jobless Claims", "impact": "medium", "currency": "USD"},
+  {"date": "", "recurring": "weekly", "day": "Wed", "time": "16:30", "event": "US Crude Oil Inventories (EIA)", "impact": "medium", "currency": "USD"},
+  {"date": "", "recurring": "weekly", "day": "Fri", "time": "14:00", "event": "US Baker Hughes Rig Count", "impact": "low", "currency": "USD"},
+  {"date": "", "recurring": "monthly", "day": "", "time": "", "event": "US Non-Farm Payrolls (first Friday)", "impact": "high", "currency": "USD", "note": "SAMPLE — replace with a real calendar feed"},
+  {"date": "", "recurring": "monthly", "day": "", "time": "", "event": "US CPI Release (mid-month)", "impact": "high", "currency": "USD", "note": "SAMPLE — replace with a real calendar feed"},
+  {"date": "", "recurring": "monthly", "day": "", "time": "", "event": "FOMC Rate Decision (scheduled meetings)", "impact": "high", "currency": "USD", "note": "SAMPLE — replace with a real calendar feed"}
+]
