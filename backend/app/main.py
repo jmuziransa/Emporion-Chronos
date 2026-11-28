@@ -18,6 +18,11 @@ from .engines import EngineHub
 from .events import EventBus
 from .seed import seed_if_fresh
 
+try:  # v3: Chronos Bridge (MetaTrader 5 / MetaTrader 4 terminals poll these)
+    from .bridges.server import create_bridge_server
+except Exception:  # pragma: no cover — bridge module optional during dev
+    create_bridge_server = None
+
 
 def create_app(*, db_path: str | None = None, start_engine: bool = True,
                seed: bool | None = None) -> FastAPI:
@@ -72,6 +77,11 @@ def create_app(*, db_path: str | None = None, start_engine: bool = True,
 
     for router in ALL_ROUTERS:
         app.include_router(router)
+
+    # v3: Chronos Bridge endpoints (MetaTrader 5 / MetaTrader 4 terminals poll these)
+    if create_bridge_server is not None:
+        app.include_router(create_bridge_server("mt5", db, bus))
+        app.include_router(create_bridge_server("mt4", db, bus))
 
     @app.get("/health", tags=["system"])
     async def health():

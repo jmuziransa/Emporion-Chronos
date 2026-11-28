@@ -309,7 +309,13 @@ def test_health_reports_all_engines(client, app):
     resp = client.get("/health")
     assert resp.status_code == 200
     data = resp.json()
-    assert set(data["engines"]) == {"copying", "execution", "strategies", "monitoring"}
+    # v3: the full universal-platform engine set (each in its own subfolder)
+    assert set(data["engines"]) == {
+        "copying", "execution", "strategies", "monitoring",   # v2
+        "data", "lab", "backtest", "quant", "ai",             # v3 research
+        "marketplace", "analytics", "automation",             # v3 manage
+        "notifications", "billing",                           # v3 ops
+    }
 
 
 # =============================================================== market quotes

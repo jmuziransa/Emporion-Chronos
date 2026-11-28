@@ -21,11 +21,18 @@ import {
   Wallet,
   Copy,
   Users,
-  BrainCircuit,
   ArrowLeftRight,
-  LineChart,
+  FlaskConical,
+  Beaker,
+  Sigma,
+  Bot,
   Globe2,
   Activity,
+  ShieldAlert,
+  BookOpenCheck,
+  Zap,
+  Store,
+  Settings,
   ShieldCheck,
   Clock3,
   LogOut,
@@ -34,18 +41,55 @@ import {
 import { cn } from "@/lib/utils";
 import type { User } from "@/lib/types";
 
-const NAV: Array<{ href: string; label: string; icon: React.ReactNode; adminOnly?: boolean }> = [
-  { href: "/dashboard", label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
-  { href: "/dashboard/accounts", label: "Accounts", icon: <Wallet className="h-4 w-4" /> },
-  { href: "/dashboard/copier", label: "Copier", icon: <Copy className="h-4 w-4" /> },
-  { href: "/dashboard/groups", label: "Groups", icon: <Users className="h-4 w-4" /> },
-  { href: "/dashboard/strategies", label: "Strategies", icon: <BrainCircuit className="h-4 w-4" /> },
-  { href: "/dashboard/trade", label: "Trade", icon: <ArrowLeftRight className="h-4 w-4" /> },
-  { href: "/dashboard/analyzer", label: "Analyzer", icon: <LineChart className="h-4 w-4" /> },
-  { href: "/dashboard/market", label: "Market", icon: <Globe2 className="h-4 w-4" /> },
-  { href: "/dashboard/monitoring", label: "Monitoring", icon: <Activity className="h-4 w-4" /> },
-  { href: "/dashboard/admin", label: "Admin", icon: <ShieldCheck className="h-4 w-4" />, adminOnly: true },
+type NavItem = { href: string; label: string; icon: React.ReactNode; adminOnly?: boolean };
+type NavSection = { title: string; items: NavItem[] };
+
+const NAV_SECTIONS: NavSection[] = [
+  {
+    title: "Overview",
+    items: [
+      { href: "/dashboard", label: "Overview", icon: <LayoutDashboard className="h-4 w-4" /> },
+    ],
+  },
+  {
+    title: "Trading",
+    items: [
+      { href: "/dashboard/copier", label: "Copier", icon: <Copy className="h-4 w-4" /> },
+      { href: "/dashboard/accounts", label: "Accounts", icon: <Wallet className="h-4 w-4" /> },
+      { href: "/dashboard/groups", label: "Groups", icon: <Users className="h-4 w-4" /> },
+      { href: "/dashboard/trade", label: "Trade", icon: <ArrowLeftRight className="h-4 w-4" /> },
+    ],
+  },
+  {
+    title: "Research",
+    items: [
+      { href: "/dashboard/strategies", label: "Strategies", icon: <FlaskConical className="h-4 w-4" /> },
+      { href: "/dashboard/backtests", label: "Backtests", icon: <Beaker className="h-4 w-4" /> },
+      { href: "/dashboard/quant", label: "Quant", icon: <Sigma className="h-4 w-4" /> },
+      { href: "/dashboard/agents", label: "AI Agents", icon: <Bot className="h-4 w-4" /> },
+    ],
+  },
+  {
+    title: "Intelligence",
+    items: [
+      { href: "/dashboard/market", label: "Market", icon: <Globe2 className="h-4 w-4" /> },
+      { href: "/dashboard/monitoring", label: "Monitoring", icon: <Activity className="h-4 w-4" /> },
+    ],
+  },
+  {
+    title: "Manage",
+    items: [
+      { href: "/dashboard/risk", label: "Risk", icon: <ShieldAlert className="h-4 w-4" /> },
+      { href: "/dashboard/analytics", label: "Analytics", icon: <BookOpenCheck className="h-4 w-4" /> },
+      { href: "/dashboard/automations", label: "Automations", icon: <Zap className="h-4 w-4" /> },
+      { href: "/dashboard/marketplace", label: "Marketplace", icon: <Store className="h-4 w-4" /> },
+      { href: "/dashboard/settings", label: "Settings", icon: <Settings className="h-4 w-4" /> },
+      { href: "/dashboard/admin", label: "Admin", icon: <ShieldCheck className="h-4 w-4" />, adminOnly: true },
+    ],
+  },
 ];
+
+const NAV: NavItem[] = NAV_SECTIONS.flatMap((s) => s.items);
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const { user, booted, setUser, setBooted } = useSession();
@@ -95,7 +139,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   }
 
   const initials = (user?.email || "?").slice(0, 2).toUpperCase();
-  const nav = NAV.filter((n) => !n.adminOnly || user?.role === "admin");
+
+  const NavLink = ({ n }: { n: NavItem }) => {
+    const active = pathname === n.href;
+    return (
+      <Link
+        href={n.href}
+        className={cn(
+          "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
+          active
+            ? "bg-amber-500/10 text-amber-300 ring-1 ring-amber-500/30"
+            : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
+        )}
+      >
+        {n.icon} {n.label}
+      </Link>
+    );
+  };
 
   return (
     <div className="flex min-h-screen bg-zinc-950 text-zinc-100">
@@ -107,28 +167,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <div className="text-sm font-bold tracking-tight">
               Emporion <span className="text-amber-400">Chronos</span>
             </div>
-            <div className="text-[10px] uppercase tracking-widest text-zinc-600">trading platform</div>
+            <div className="text-[10px] uppercase tracking-widest text-zinc-600">universal trading platform</div>
           </div>
         </Link>
 
-        <nav className="flex-1 space-y-1 overflow-y-auto px-3 pb-4">
-          {nav.map((n) => {
-            const active = pathname === n.href;
-            return (
-              <Link
-                key={n.href}
-                href={n.href}
-                className={cn(
-                  "flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition",
-                  active
-                    ? "bg-amber-500/10 text-amber-300 ring-1 ring-amber-500/30"
-                    : "text-zinc-400 hover:bg-zinc-900 hover:text-zinc-200"
-                )}
-              >
-                {n.icon} {n.label}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 space-y-4 overflow-y-auto px-3 pb-4">
+          {NAV_SECTIONS.map((section) => (
+            <div key={section.title} className="space-y-1">
+              <div className="px-3 pb-0.5 text-[10px] font-semibold uppercase tracking-widest text-zinc-600">
+                {section.title}
+              </div>
+              {section.items
+                .filter((n) => !n.adminOnly || user?.role === "admin")
+                .map((n) => (
+                  <NavLink key={n.href} n={n} />
+                ))}
+            </div>
+          ))}
         </nav>
 
         <div className="border-t border-zinc-800/60 p-4">
@@ -178,7 +233,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         {/* mobile nav */}
         <div className="flex gap-1 overflow-x-auto border-b border-zinc-800/60 px-3 py-2 md:hidden">
-          {nav.map((n) => {
+          {NAV.filter((n) => !n.adminOnly || user?.role === "admin").map((n) => {
             const active = pathname === n.href;
             return (
               <Link

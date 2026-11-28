@@ -1,153 +1,141 @@
 # Emporion Chronos
 
-**One platform for your entire trading operation.**
+**One platform. Every market. Every strategy.**
 
-Emporion Chronos is a self-hostable trading platform — recovered from the original
-`trading-bot` project (lost to a disk wipe, rebuilt from the opencode session database)
-and expanded far beyond a copier: account groups that follow a leader, rule-driven
-strategies, smart order routing (TWAP / trailing / TP ladders), market intelligence and
-24/7 monitoring, with MetaTrader 5 integration through
-[mt5-httpapi](https://codeberg.org/psyb0t/mt5-httpapi).
+Emporion Chronos is a self-hostable **universal trading platform** — recovered from
+the original `trading-bot` project and rebuilt into a full-stack research, execution
+and copy-trading system: 14 engines, 9+ broker/exchange integrations, our own
+MetaTrader 5 / MetaTrader 4 bridge, a strategy lab (no-code + Python + webhooks +
+external runners), backtesting, quant research, AI agents, marketplace, risk
+guardrails, automation triggers, notifications and billing (free during beta).
 
 ```
 Emporion-Chronos/
-├── backend/     Python FastAPI — 4 engines (copying · execution · strategies · monitoring),
-│                risk pipeline, SQLite DB, broker adapters, db/ schema + migrations
-├── frontend/    Next.js 16 dashboard — landing page + /dashboard/* sections
-├── monitoring/  worldmonitor (vendored as-is) — global intelligence dashboard + market data
-└── docs/        Recovery notes + architecture
+├── backend/
+│   ├── app/
+│   │   ├── engines/     14 engines, each in its own subfolder:
+│   │   │                copying · execution · strategies · monitoring · data
+│   │   │                lab · backtest · quant · ai · marketplace · analytics
+│   │   │                automation · notifications · billing
+│   │   ├── bridges/     Chronos Bridge — our OWN MetaTrader 5/4 integration
+│   │   │                (HTTP+JSON EA protocol, MQL4/MQL5 EAs, simulators)
+│   │   ├── brokers/     paper, MetaTrader 5 (x2), TradeLocker, Match-Trader,
+│   │   │                cTrader, DXtrade, IBKR, Alpaca, Tradier, crypto (ccxt)
+│   │   ├── adapters/    40+ third-party repo integrations (registry + runners)
+│   │   └── api/         23 routers — everything reachable via REST API
+│   ├── db/              schema.sql + numbered migrations + migrate.py runner
+│   └── tests/           399 tests, all green
+├── frontend/            Next.js 16 — shadcn/ui + lucide-react + recharts;
+│                        landing → /dashboard with 16 sections
+├── monitoring/          worldmonitor (vendored as-is) — intelligence dashboard
+└── docs/                architecture, roadmap, integration matrix
 ```
 
-## The platform
+## Quickstart
+
+**Docker (recommended — one command, no dev servers):**
+
+```bash
+docker compose up --build
+# frontend  → http://localhost:3000
+# backend   → http://localhost:8000  (docs at /docs)
+# worldmonitor stack included
+```
+
+**No Docker:**
+
+```bash
+cd backend && pip install -r requirements.txt && ./run.sh
+cd frontend && npm install && npm run build && npm start
+```
+
+Demo login (seeded on fresh DB): `demo@emporion.local` / `demo1234` (admin).
+
+## The dashboard
 
 | Section | Route | What it does |
 |---|---|---|
-| Landing | `/` | Explains the whole platform; CTA → dashboard |
-| Overview | `/dashboard` | Portfolio equity, P/L, equity curve, copier status, event feed |
-| Accounts | `/dashboard/accounts` | Connect MT5 / TradeLocker / Match-Trader / paper accounts |
-| Copier | `/dashboard/copier` | TradersConnect-parity copiers (incl. auto-synced group copiers) |
+| Overview | `/dashboard` | Total revenue + analysis of every subcategory, equity curve, alerts, engine status |
+| Copier | `/dashboard/copier` | TradersConnect-parity copiers (groups, partial close, reverse copy) |
+| Accounts | `/dashboard/accounts` | Connect broker accounts across 9+ platforms |
 | Groups | `/dashboard/groups` | Follow-the-leader account groups |
-| Strategies | `/dashboard/strategies` | Rule-driven strategies hooked to a main account |
-| Trade | `/dashboard/trade` | Manual terminal + smart execution (TWAP, trailing, ladders, partial close) |
-| Analyzer | `/dashboard/analyzer` | ROI, win rate, drawdown, profit factor per account + portfolio |
-| Market | `/dashboard/market` | Live quotes (worldmonitor-backed), sentiments, calendar, news |
-| Monitoring | `/dashboard/monitoring` | Engine health, account latency, alerts + worldmonitor embed |
+| Trade | `/dashboard/trade` | Manual terminal + smart execution (TWAP, trailing, TP ladders, partial close) |
+| Strategies | `/dashboard/strategies` | **Strategy Lab** — visual builder, Python sandbox, TradingView webhooks, external runners (C++/any language via SRP), EA/Pine importers |
+| Backtests | `/dashboard/backtests` | Vectorized sweeps + event-driven simulation, Monte Carlo, walk-forward |
+| Quant | `/dashboard/quant` | Factor analysis (IC), pairs/cointegration, ML models, optimizer |
+| AI Agents | `/dashboard/agents` | Multi-agent investment committee, MCP tool gateway, guardrails |
+| Market | `/dashboard/market` | Quotes + **sentiment** (fear & greed, news sentiment) + calendar + news |
+| Monitoring | `/dashboard/monitoring` | Engine health, alerts + worldmonitor embed |
+| Risk | `/dashboard/risk` | Guardrails, kill switch, position sizers (fixed-fractional/Kelly/ATR) |
+| Analytics | `/dashboard/analytics` | Trade journal (MFE/MAE, R-multiple), equity/drawdown, correlation matrix |
+| Automations | `/dashboard/automations` | No-code triggers (drawdown guard → close all + alert, news pause…) |
+| Marketplace | `/dashboard/marketplace` | Strategy/signal listings, verified track records, leaderboard |
+| Settings | `/dashboard/settings` | Connections, integrations, notifications, billing (all $0 beta), bridge setup |
 | Admin | `/dashboard/admin` | Users, kill switch, ops |
 
-### Follow the leader (the core flow)
+## Architecture
 
 ```
-strategies ──signal──▶ execution ──fills──▶ LEADER account
-                          │ TWAP · trailing · TP ladder
-                          ▼
-copying (group copier, master = leader) ──▶ every member account
-                          │ open · modify · partial-close · close
-                          ▼
-monitoring ──alerts──▶ dashboard + REST API
+             ┌─────────────── REST API (23 routers) + WebSocket events ───────────────┐
+             │                                                                        │
+ data ─▶ lab ─▶ strategies ─▶ execution (OMS/EMS: TWAP·trailing·ladders) ─▶ brokers   │
+  │        │                       │                                          + bridges │
+  │        └──▶ backtest ◀─ quant ─┤ copying (leader/follower groups, partial close)  │
+  │                                  │                                                  │
+  └──▶ sentiment ─▶ ai (committee, MCP, guardrails) ─▶ automation ─▶ notifications    │
+                                                                                      │
+ analytics (journal, equity, overview) ◀── monitoring ◀── every engine ◀──────────────┘
 ```
 
-- A **group** bundles accounts and picks a **leader**. Setting a leader auto-creates the
-  group's copier (`copiers.group_id`), so any position opened on the leader — manually,
-  by a strategy hooked to it, or by a TWAP schedule — is executed on every member.
-- **Partial closes propagate**: the leader closes half, every follower closes its
-  proportional half. SL/TP changes propagate too.
-- Every engine and capability is reachable via REST (`/api/...`) — any service can drive
-  the same flow.
+Every engine lives in its own subfolder (`backend/app/engines/<name>/`), is
+reachable only through the EngineHub and REST API, and talks to the others via
+the EventBus. Adding an engine = one new subfolder + one registry line. See
+`docs/ARCHITECTURE-V3.md` (contracts) and `docs/ROADMAP-V3.md` (130-task build
+plan).
 
-### Engines (`backend/app/engines/` — one folder per engine)
+## Chronos Bridge (MetaTrader 5 / MetaTrader 4)
 
-| Engine | Folder | Responsibility |
-|---|---|---|
-| Copying | `engines/copying/` | Master→follower replication, sizing, equity guards, partial-close propagation |
-| Execution | `engines/execution/` | Smart order routing: TWAP slicing, trailing stops, TP ladders |
-| Strategies | `engines/strategies/` | Rule evaluation (MA cross, RSI, breakout, schedules) → signals on the hooked account |
-| Monitoring | `engines/monitoring/` | Account health/latency, copier errors, engine liveness, alerts |
-| Risk | `engines/risk/` | 5-layer order pipeline: kill switch → blackout → caps → daily loss → equity floor |
-| Core | `engines/core/` | Shared models (ExecutionIntent, Signal) + planner primitives |
+Our own bridge implementation (inspired by studying DWX ZeroMQ and mt5-httpapi,
+fixing their bugs). The EA polls the backend over localhost HTTP+JSON:
 
-### Copier features (TradersConnect parity)
+- `POST /bridges/mt5/v1/hello` — terminal handshake (auth via `X-Chronos-Token`)
+- `POST /bridges/mt5/v1/poll` — EA long-polls pending commands
+- `POST /bridges/mt5/v1/ack` — execution results (request-id correlation)
+- `POST /bridges/mt5/v1/events` — account/position/deal snapshots + order events
 
-5 risk types (Fixed Lot · Lot Multiplier · Balance Multiplier · Fixed Balance Multiplier ·
-Fixed % Risk), auto + manual symbol mapping, symbol filters, UTC trading hours,
-copy SL/TP, reverse mode, strict close, copy expiry, copy existing trades, per-copier
-equity protection, live copier logs, global kill switch.
+Fixes over the classics: token auth, reconnect/backoff, absolute-price SL/TP,
+request IDs + client-order-id dedup, real event push (no polling-only), UTC
+timestamps, broker symbol-suffix mapping, partial close by ticket.
 
-### Smart order routing
+EAs: `backend/app/bridges/mt5/ea/EmporionChronos.mq5` and
+`backend/app/bridges/mt4/ea/EmporionChronos.mq4` — copy into the terminal's
+`MQL5/Experts` (or `MQL4/Experts`), allow the backend URL in terminal options
+(Tools → Options → Expert Advisors → Allow WebRequest), set the token input, attach.
 
-- **TWAP** — slice large orders across a time window (each slice idempotent)
-- **Trailing stop** — activates after N pips, trails at a distance, moves in steps
-- **Take-profit ladder** — staged partial closes at ascending profit rungs
-- **Partial close** — anywhere, any time; leader partials fan out to followers
+## Integrations (40+ repos studied & wired)
 
-## Quick start
+Full matrix: `docs/integrations/INTEGRATION-MATRIX.md`. Highlights:
 
-### 1. Backend (Python 3.11+)
+- **Functional now** — yfinance, ccxt (crypto CEX/DEX), vectorbt, TA libs,
+  sklearn, alpaca-py, plus our own engines (backtester, quant, ML)
+- **Optional (pip activates)** — qlib, ArcticDB, ib_insync, jesse, freqtrade,
+  backtrader, Lean CLI
+- **Sidecars (HTTP)** — OpenBB, hummingbot, worldmonitor (bundled)
+- **Documented** — TradingAgents, ai-hedge-fund, RD-Agent, gs-quant, Kronos,
+  nautilus_trader, FinRL, StockSharp, vnpy, QuickFIX (see adapters registry at
+  `GET /api/v1/integrations`)
+
+## Testing
 
 ```bash
-cd backend
-python3 -m venv .venv && . .venv/bin/activate    # Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-./run.sh                                         # http://localhost:8000 (docs at /docs)
+cd backend && python -m pytest tests/ -q   # 399 passed
+cd frontend && npx tsc --noEmit            # 0 errors
+cd frontend && npx next build              # 25 routes
 ```
 
-Fresh databases seed a demo environment (`demo@emporion.local` / `demo1234`):
-a leader account, followers, a follow-the-leader group and a starter strategy.
+## Status
 
-### 2. Frontend (Node 20+)
-
-```bash
-cd frontend
-npm install
-npm run dev          # http://localhost:3000 → landing page → /dashboard
-```
-
-### 3. World Monitor (optional but recommended)
-
-```bash
-# docker (port 3080, requires 4 generated secrets — see monitoring/README.md)
-docker compose --profile monitor up -d --build
-# or native dev (zero keys needed)
-cd monitoring/worldmonitor && npm install && npm run dev
-```
-
-Then set `EMPORION_MONITOR_API_URL` (backend) and `NEXT_PUBLIC_MONITOR_EMBED_URL`
-(frontend) to point at it. Without it, the Market section falls back to keyless
-public sources automatically.
-
-### Docker (all core services)
-
-```bash
-docker compose up --build            # backend :8000 + frontend :3000
-```
-
-## Database
-
-The database code lives in [`backend/db/`](backend/db/) (committed to git):
-`schema.sql` (canonical schema), `migrations/` (forward migrations applied
-automatically), and a README. The runtime `emporion.db` binary stays out of
-git; recreate it any time from the schema.
-
-## API
-
-FastAPI + OpenAPI docs at `http://localhost:8000/docs`. Highlights:
-
-```
-POST /api/trading/intents        smart-routed order (TWAP / trailing / ladder)
-POST /api/smart-orders/twap      TWAP schedule
-POST /api/smart-orders           attach trailing stop / TP ladder to a position
-GET  /api/groups · POST /api/groups/{id}/leader      follow-the-leader groups
-GET  /api/strategies · POST /api/strategies/{id}/start
-GET  /api/monitoring/overview · /api/monitoring/alerts
-GET  /api/market/quotes          worldmonitor-backed quotes + fear & greed
-WS   /events/ws                  live event stream (per-user rooms)
-```
-
-## Broker adapters
-
-Paper (built-in deterministic simulator) · MetaTrader 5 (mt5-httpapi bridge) ·
-TradeLocker · Match-Trader. Credentials are Fernet-encrypted at rest and never
-returned by the API.
-
-## License
-
-See [LICENSE](LICENSE).
+- Backend: 399 tests green, 14 engines, 23 routers, all endpoints live-tested
+- Frontend: production build green, dark UI, shadcn/ui + lucide-react
+- Billing/notifications: fully wired, zeroed placeholders (beta — everything $0)
+- Next up: `docs/ROADMAP-V3.md` §Deferred (FIX gateway, DEX signing, PAMM/MAM…)

@@ -1,7 +1,7 @@
 "use client";
 
-import { StrategiesView } from "@/components/emporion/StrategiesView";
+import { LabView } from "@/components/emporion/LabView";
 
 export default function StrategiesPage() {
-  return <StrategiesView />;
+  return <LabView />;
 }

@@ -44,6 +44,35 @@ class Settings(BaseSettings):
     # --- CORS (frontend dev servers) ---
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
 
+    # --- v3: Chronos Bridge (MetaTrader 4 / 5, own implementation) ---
+    bridge_token: str = ""          # shared secret EA <-> backend (empty = dev/localhost)
+    bridge_poll_ms: int = 250
+    bridge_ack_timeout_sec: float = 10.0
+
+    # --- v3: strategy lab ---
+    lab_paper_capital: float = 100000.0
+    lab_sandbox_timeout_sec: int = 2
+
+    # --- v3: AI agents ---
+    ai_llm_endpoint: str = ""       # optional LLM hook; heuristics used when empty
+
+    # --- v3: notifications (zeroed during beta — placeholders only) ---
+    notifications_smtp_host: str = ""
+    notifications_smtp_port: int = 587
+    notifications_smtp_user: str = ""
+    notifications_smtp_pass: str = ""
+    notifications_email_from: str = ""
+    notifications_telegram_token: str = ""
+    notifications_telegram_chat_id: str = ""
+    notifications_discord_webhook: str = ""
+
+    # --- v3: optional sidecar services ---
+    openbb_url: str = ""            # OpenBB Platform API base URL
+    hummingbot_url: str = ""        # hummingbot instance API
+    lean_cli_path: str = "lean"     # QuantConnect Lean CLI binary
+    freqtrade_bin: str = "freqtrade"
+    jesse_bin: str = "jesse"
+
     class Config:
         env_prefix = "EMPORION_"
         env_file = str(BASE_DIR / ".env")

@@ -338,6 +338,20 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "INSERT OR IGNORE INTO schema_migrations(name, applied_at) VALUES(?,?)",
         [("001_initial_schema", now()), ("002_groups_strategies_smart_orders", now())],
     )
+    # v3: apply every numbered migration file under backend/db/migrations once
+    mig_dir = _DB_DIR / "migrations"
+    if mig_dir.is_dir():
+        for f in sorted(mig_dir.glob("*.sql")):
+            name = f.stem
+            if conn.execute(
+                "SELECT 1 FROM schema_migrations WHERE name=?", (name,)
+            ).fetchone():
+                continue
+            conn.executescript(f.read_text())
+            conn.execute(
+                "INSERT INTO schema_migrations(name, applied_at) VALUES(?,?)",
+                (name, now()),
+            )
 
 
 def now() -> str:
