@@ -91,3 +91,13 @@ def make_copier(client, headers, master_id, follower_ids, **overrides):
     resp = client.post("/copiers", headers=headers, json=body)
     assert resp.status_code == 201, resp.text
     return resp.json()["copier"]
+
+
+@pytest.fixture()
+def auth3(client):
+    """Third isolated user (sharing tests)."""
+    resp = client.post("/auth/register", json={
+        "email": "third@example.com", "password": "supersecret1"})
+    assert resp.status_code == 201, resp.text
+    data = resp.json()
+    return {"Authorization": f"Bearer {data['access_token']}"}, data["user"]

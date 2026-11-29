@@ -4,11 +4,40 @@ import { useEffect, useState } from "react";
 import { api, fmtMoney } from "@/lib/api";
 import type { PortfolioOverview } from "@/lib/types";
 import { StatCard, EmptyState, SkeletonRows, PctBadge } from "./bits";
+import { Button } from "@/components/ui/button";
+import { toast } from "sonner";
 import { LineChart, Line, ResponsiveContainer, XAxis, YAxis, Tooltip, CartesianGrid, Legend } from "recharts";
 
 export function AnalyticsView() {
   const [overview, setOverview] = useState<PortfolioOverview | null>(null);
   const [curves, setCurves] = useState<Record<string, Array<{ ts: string; equity: number }>>>({});
+
+  const issueCertificate = async (accountId: string, label: string, a: { roi_pct: number; win_rate_pct: number; max_drawdown_pct: number; trades: number; profit_factor: number }) => {
+    const res = await api.post<{ token: string; url: string; detail?: string }>(
+      `accounts/${accountId}/certificate`,
+      {
+        metrics: {
+          roi_pct: a.roi_pct,
+          win_rate_pct: a.win_rate_pct,
+          max_drawdown_pct: a.max_drawdown_pct,
+          trades: a.trades,
+          profit_factor: a.profit_factor === Infinity ? null : a.profit_factor,
+        },
+      }
+    );
+    if (res.ok) {
+      const link = `${window.location.origin}/api/public/certificates/${res.data.token}`;
+      try {
+        await navigator.clipboard.writeText(link);
+        toast.success(`Certificate for “${label}” copied to clipboard`);
+      } catch {
+        toast.success(`Certificate issued — token ${res.data.token.slice(0, 8)}…`);
+      }
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Certificate failed");
+    }
+  };
 
   useEffect(() => {
     let alive = true;
@@ -109,6 +138,7 @@ export function AnalyticsView() {
                 <th className="px-3 py-2.5 text-right">Trades</th>
                 <th className="px-3 py-2.5 text-right">Max DD</th>
                 <th className="px-3 py-2.5 text-right">PF</th>
+                <th className="px-3 py-2.5 text-right">Share</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
@@ -134,6 +164,13 @@ export function AnalyticsView() {
                   <td className="px-3 py-2.5 text-right font-mono">{a.trades}</td>
                   <td className="px-3 py-2.5 text-right font-mono text-down">{a.max_drawdown_pct}%</td>
                   <td className="px-3 py-2.5 text-right font-mono">{a.profit_factor === Infinity ? "∞" : a.profit_factor}</td>
+                  <td className="px-3 py-2.5 text-right">
+                    <Button size="sm" variant="outline" className="h-7 border-border text-[11px]"
+                      onClick={() => issueCertificate(a.account_id, a.label, a)}
+                      title="Freeze these metrics into a public, revocable certificate link">
+                      Certificate
+                    </Button>
+                  </td>
                 </tr>
               ))}
             </tbody>

@@ -22,9 +22,9 @@ Emporion-Chronos/
 │   │   ├── brokers/     paper, MetaTrader 5 (x2), TradeLocker, Match-Trader,
 │   │   │                cTrader, DXtrade, IBKR, Alpaca, Tradier, crypto (ccxt)
 │   │   ├── adapters/    40+ third-party repo integrations (registry + runners)
-│   │   └── api/         23 routers — everything reachable via REST API
+│   │   └── api/         24 routers — everything reachable via REST API
 │   ├── db/              schema.sql + numbered migrations + migrate.py runner
-│   └── tests/           399 tests, all green
+│   └── tests/           438 tests, all green
 ├── frontend/            Next.js 16 — shadcn/ui + lucide-react + recharts;
 │                        landing → /dashboard with 16 sections
 ├── monitoring/          worldmonitor (vendored as-is) — intelligence dashboard
@@ -56,8 +56,8 @@ Demo login (seeded on fresh DB): `demo@emporion.local` / `demo1234` (admin).
 | Section | Route | What it does |
 |---|---|---|
 | Overview | `/dashboard` | Total revenue + analysis of every subcategory, equity curve, alerts, engine status |
-| Copier | `/dashboard/copier` | TradersConnect-parity copiers (groups, partial close, reverse copy) |
-| Accounts | `/dashboard/accounts` | Connect broker accounts across 9+ platforms |
+| Copier | `/dashboard/copier` | Full-featured copiers (groups, partial close, reverse copy, monitor-only mode, timed pause, per-symbol overrides, magic/comment filters, copy-delay window, templates) |
+| Accounts | `/dashboard/accounts` | Connect broker accounts across 9+ platforms; scoped account sharing (view/manage, revocable) |
 | Groups | `/dashboard/groups` | Follow-the-leader account groups |
 | Trade | `/dashboard/trade` | Manual terminal + smart execution (TWAP, trailing, TP ladders, partial close) |
 | Strategies | `/dashboard/strategies` | **Strategy Lab** — visual builder, Python sandbox, TradingView webhooks, external runners (C++/any language via SRP), EA/Pine importers |
@@ -67,9 +67,10 @@ Demo login (seeded on fresh DB): `demo@emporion.local` / `demo1234` (admin).
 | Market | `/dashboard/market` | Quotes + **sentiment** (fear & greed, news sentiment) + calendar + news |
 | Monitoring | `/dashboard/monitoring` | Engine health, alerts + worldmonitor embed |
 | Risk | `/dashboard/risk` | Guardrails, kill switch, position sizers (fixed-fractional/Kelly/ATR) |
-| Analytics | `/dashboard/analytics` | Trade journal (MFE/MAE, R-multiple), equity/drawdown, correlation matrix |
 | Automations | `/dashboard/automations` | No-code triggers (drawdown guard → close all + alert, news pause…) |
 | Marketplace | `/dashboard/marketplace` | Strategy/signal listings, verified track records, leaderboard |
+| Analytics | `/dashboard/analytics` | Trade journal (MFE/MAE, R-multiple), equity/drawdown, correlation matrix, public performance certificates |
+| Feature Requests | `/dashboard/feedback` | Community board — post ideas, vote, track status (open/planned/shipped) |
 | Settings | `/dashboard/settings` | Connections, integrations, notifications, billing (all $0 beta), bridge setup |
 | Admin | `/dashboard/admin` | Users, kill switch, ops |
 
@@ -128,14 +129,20 @@ Full matrix: `docs/integrations/INTEGRATION-MATRIX.md`. Highlights:
 ## Testing
 
 ```bash
-cd backend && python -m pytest tests/ -q   # 399 passed
+cd backend && python -m pytest tests/ -q   # 438 passed
 cd frontend && npx tsc --noEmit            # 0 errors
-cd frontend && npx next build              # 25 routes
+cd frontend && npx next build              # 26 routes
 ```
 
 ## Status
 
-- Backend: 399 tests green, 14 engines, 23 routers, all endpoints live-tested
+- Backend: 438 tests green, 14 engines, 24 routers, all endpoints live-tested (51-check smoke suite)
 - Frontend: production build green, dark UI, shadcn/ui + lucide-react
+- v3.2 (this release): copier-pro features (monitor-only mode, timed pause with
+  auto-resume, per-symbol overrides, magic + comment filters, copy-delay window,
+  copier templates), account sharing (scoped, revocable, no credential exposure),
+  public performance certificates, feature-request board with voting —
+  grounded in a 100+ repository research pass (`docs/RESEARCH-PASS.md`) and a
+  static feature analysis of the TradersConnect web app
 - Billing/notifications: fully wired, zeroed placeholders (beta — everything $0)
 - Next up: `docs/ROADMAP-V3.md` §Deferred (FIX gateway, DEX signing, PAMM/MAM…)

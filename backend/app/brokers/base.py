@@ -33,6 +33,7 @@ class BrokerPosition:
     tp: Optional[float] = None
     profit: float = 0.0
     comment: str = ""
+    magic: str = ""        # broker EA/magic identifier ("" when unavailable)
     opened_at: Optional[str] = None
 
 

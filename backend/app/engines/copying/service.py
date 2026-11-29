@@ -26,7 +26,8 @@ from ...database import Database, new_id, now
 from ...events import EventBus
 from ...services import copiers as copiers_svc
 from ...services import trading
-from ..core.planner import in_trading_hours, map_symbol, symbol_allowed
+from ..core.planner import (comment_allowed, in_delay_window, in_trading_hours,
+                            magic_allowed, map_symbol, symbol_allowed)
 from .sizing import SizingInput, compute_volume
 
 log = logging.getLogger("emporion.copying")
@@ -85,9 +86,15 @@ class CopyEngine:
         self.last_cycle_at = now()
         kill_on = self.db.get_state("kill_switch") == "1"
         summary = {"copiers": 0, "opened": 0, "closed": 0, "partial": 0, "skipped": 0,
-                   "guards": 0, "kill_switch": kill_on}
-        rows = self.db.query("SELECT * FROM copiers WHERE status='active'")
+                   "guards": 0, "kill_switch": kill_on, "timed_pauses": 0}
+        rows = self.db.query(
+            "SELECT * FROM copiers WHERE status IN ('active','monitor')")
         for copier in rows:
+            # timed pause: an active copier with paused_until in the future is
+            # fully idle this cycle; the timestamp clears itself once elapsed.
+            if self._timed_pause_active(copier):
+                summary["timed_pauses"] += 1
+                continue
             try:
                 res = await self._process_copier(copier, kill_on)
             except Exception as exc:  # noqa: BLE001 — one bad copier never kills the loop
@@ -102,6 +109,28 @@ class CopyEngine:
             summary["skipped"] += res.get("skipped", 0)
         summary["guards"] = await self._run_equity_guards()
         return summary
+
+    def _timed_pause_active(self, copier) -> bool:
+        """True while a quick-pause window is still running (UTC ISO ts)."""
+        until = copier["paused_until"] if "paused_until" in copier.keys() else None
+        if not until:
+            return False
+        try:
+            until_dt = datetime.fromisoformat(str(until).replace("Z", "+00:00"))
+        except ValueError:
+            return False
+        if until_dt.tzinfo is None:
+            until_dt = until_dt.replace(tzinfo=timezone.utc)
+        if datetime.now(timezone.utc) >= until_dt:
+            # window elapsed -> auto-resume and clear the timestamp
+            self.db.execute("UPDATE copiers SET paused_until=NULL, updated_at=? "
+                            "WHERE id=?", (now(), copier["id"]))
+            copiers_svc.log(self.db, copier["id"], None, "resume",
+                            "timed pause elapsed — copier auto-resumed", "ok")
+            self.bus.emit(copier["user_id"], "copier.resumed", {
+                "copier_id": copier["id"], "reason": "timed_pause_elapsed"})
+            return False
+        return True
 
     # ------------------------------------------------------------ per copier
     async def _process_copier(self, copier, kill_on: bool) -> dict:
@@ -137,13 +166,15 @@ class CopyEngine:
             by_master.setdefault(l["master_ref"], []).append(l)
 
         # ---- live master positions: new opens, modifies, partial closes ----
+        monitor_only = copier["status"] == "monitor"
         for ticket, mp in live_master.items():
             links = by_master.get(str(ticket))
             if links:
                 await self._propagate_modifications(copier, master, mp, links, follower_rows,
                                                     out)
                 continue
-            if kill_on:
+            if kill_on or monitor_only:
+                # kill switch: never open; monitor mode: watch existing legs only
                 out["skipped"] += len(follower_rows)
                 continue
             if (mp.comment or "").startswith("EC-"):
@@ -188,6 +219,21 @@ class CopyEngine:
         if trading_windows and not in_trading_hours(trading_windows):
             self._skip(copier, None, mp, "outside trading hours", out)
             return out
+        magic_filter = db.pj(copier["magic_filter"], {}) if "magic_filter" in copier.keys() else {}
+        if not magic_allowed(getattr(mp, "magic", ""), magic_filter):
+            self._skip(copier, None, mp, "magic filtered", out)
+            return out
+        comment_filter = (db.pj(copier["comment_filter"], {})
+                          if "comment_filter" in copier.keys() else {})
+        if not comment_allowed(mp.comment or "", comment_filter):
+            self._skip(copier, None, mp, "comment filtered", out)
+            return out
+        delay_min = copier["delay_min_sec"] if "delay_min_sec" in copier.keys() else 0
+        delay_max = copier["delay_max_sec"] if "delay_max_sec" in copier.keys() else 0
+        if not in_delay_window(getattr(mp, "opened_at", None),
+                               float(delay_min or 0), float(delay_max or 0)):
+            self._skip(copier, None, mp, "outside copy-delay window", out)
+            return out
 
         for follower, override in follower_rows:
             fid = follower["id"]
@@ -226,12 +272,23 @@ class CopyEngine:
                        f"symbol {mp.symbol} not mapped on follower")
             return
 
-        # plan: sizing (risk type, with optional per-follower override)
+        # plan: sizing (risk type, with per-follower then per-symbol overrides)
         risk_type = copier["risk_type"]
         risk_params = db.pj(copier["risk_params"], {})
         if override and isinstance(override, dict) and "risk_type" in override:
             risk_type = override["risk_type"]
             risk_params = {**risk_params, **(override.get("risk_params") or {})}
+        # per-symbol override: every copier option can be specialised per symbol
+        symbol_overrides = (db.pj(copier["symbol_overrides"], {})
+                            if "symbol_overrides" in copier.keys() else {})
+        sym_ovr = symbol_overrides.get(mp.symbol) or symbol_overrides.get(symbol)
+        if isinstance(sym_ovr, dict):
+            if sym_ovr.get("risk_type"):
+                risk_type = sym_ovr["risk_type"]
+            if sym_ovr.get("risk_params"):
+                risk_params = {**risk_params, **sym_ovr["risk_params"]}
+        reverse_mode = bool(copier["reverse_mode"]) ^ bool(
+            isinstance(sym_ovr, dict) and sym_ovr.get("reverse_mode"))
 
         snap = await self._snapshot(follower)
         sizing = compute_volume(
@@ -245,7 +302,7 @@ class CopyEngine:
             ),
             min_lot=copier["min_lot"], max_lot=copier["max_lot"],
         )
-        side = ("sell" if mp.side == "buy" else "buy") if copier["reverse_mode"] else mp.side
+        side = ("sell" if mp.side == "buy" else "buy") if reverse_mode else mp.side
 
         if not sizing.ok:
             self._link(copier, fid, mp, symbol, side, 0.0, "skipped", sizing.detail)

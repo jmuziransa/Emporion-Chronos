@@ -65,7 +65,7 @@ CREATE TABLE IF NOT EXISTS copiers (
   user_id                 TEXT NOT NULL,
   name                    TEXT NOT NULL,
   master_account_id       TEXT NOT NULL,
-  status                  TEXT NOT NULL DEFAULT 'paused',   -- active | paused
+  status                  TEXT NOT NULL DEFAULT 'paused',   -- active | monitor | paused
   risk_type               TEXT NOT NULL,                    -- fixed_lot | lot_multiplier | balance_multiplier | fixed_balance_multiplier | risk_percent
   risk_params             TEXT NOT NULL DEFAULT '{}',
   copy_sl                 INTEGER NOT NULL DEFAULT 1,
@@ -85,8 +85,60 @@ CREATE TABLE IF NOT EXISTS copiers (
   copy_existing_on_create INTEGER NOT NULL DEFAULT 0,
   equity_guard            TEXT NOT NULL DEFAULT '{}',
   group_id                TEXT,                              -- set for auto-synced group copiers
+  paused_until            TEXT,                              -- timed pause auto-resume (ISO ts)
+  symbol_overrides        TEXT NOT NULL DEFAULT '{}',        -- per-symbol copier-option overrides
+  magic_filter            TEXT NOT NULL DEFAULT '{}',        -- {mode: all|include|exclude|nonzero, list: []}
+  comment_filter          TEXT NOT NULL DEFAULT '{}',        -- {mode: all|include|exclude, list: []}
+  delay_min_sec           REAL NOT NULL DEFAULT 0,           -- copy only after this delay
+  delay_max_sec           REAL NOT NULL DEFAULT 0,           -- 0 = no upper bound
   created_at              TEXT NOT NULL,
   updated_at              TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS copier_templates (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  name        TEXT NOT NULL,
+  config      TEXT NOT NULL DEFAULT '{}',    -- full copier config snapshot
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS account_shares (
+  id              TEXT PRIMARY KEY,
+  account_id      TEXT NOT NULL,
+  owner_user_id   TEXT NOT NULL,
+  grantee_user_id TEXT NOT NULL,
+  scope           TEXT NOT NULL DEFAULT 'view',  -- view | manage
+  revoked_at      TEXT,
+  created_at      TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS performance_certificates (
+  id          TEXT PRIMARY KEY,
+  account_id  TEXT NOT NULL,
+  user_id     TEXT NOT NULL,
+  token       TEXT NOT NULL UNIQUE,
+  metrics     TEXT NOT NULL DEFAULT '{}',    -- frozen snapshot at issue time
+  revoked_at  TEXT,
+  created_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feature_requests (
+  id          TEXT PRIMARY KEY,
+  user_id     TEXT NOT NULL,
+  title       TEXT NOT NULL,
+  body        TEXT NOT NULL DEFAULT '',
+  status      TEXT NOT NULL DEFAULT 'open',  -- open | planned | shipped | declined
+  created_at  TEXT NOT NULL,
+  updated_at  TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS feature_request_votes (
+  request_id  TEXT NOT NULL,
+  user_id     TEXT NOT NULL,
+  created_at  TEXT NOT NULL,
+  PRIMARY KEY (request_id, user_id)
 );
 
 CREATE TABLE IF NOT EXISTS copier_followers (
@@ -607,3 +659,6 @@ CREATE INDEX IF NOT EXISTS ix_sentiment_ts      ON sentiment_snapshots(ts);
 CREATE INDEX IF NOT EXISTS ix_bridge_cmds_acc   ON bridge_commands(platform, account_ref, status);
 CREATE INDEX IF NOT EXISTS ix_bridge_evt_acc    ON bridge_events(platform, account_ref, id);
 CREATE INDEX IF NOT EXISTS ix_journal_user      ON journal_entries(user_id, closed_at);
+CREATE INDEX IF NOT EXISTS ix_shares_account    ON account_shares(account_id);
+CREATE INDEX IF NOT EXISTS ix_shares_grantee    ON account_shares(grantee_user_id);
+CREATE INDEX IF NOT EXISTS ix_certs_token       ON performance_certificates(token);

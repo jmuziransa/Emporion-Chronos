@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..database import Database
 from ..deps import get_bus, get_brokers, get_current_user, get_db, get_engine
 from ..events import EventBus
-from ..schemas import CopierIn, CopierPatch
+from ..schemas import (CopierFromTemplateIn, CopierIn, CopierPatch, CopierPauseIn,
+                      TemplateFromCopierIn, TemplateIn)
 from ..services import copiers as copiers_svc
 from ..services.copiers import CopierError
 
@@ -70,6 +71,58 @@ async def create_copier(body: CopierIn,
     return {"copier": copiers_svc.serialize_copier(db, row)}
 
 
+@router.get("/templates")
+async def list_templates(user: Annotated[dict, Depends(get_current_user)],
+                         db: Annotated[Database, Depends(get_db)]):
+    return {"templates": copiers_svc.list_templates(db, user["id"])}
+
+
+@router.post("/templates", status_code=201)
+async def create_template(body: TemplateIn,
+                          user: Annotated[dict, Depends(get_current_user)],
+                          db: Annotated[Database, Depends(get_db)]):
+    try:
+        return {"template": copiers_svc.create_template(db, user["id"], body.name,
+                                                          body.config)}
+    except CopierError as exc:
+        raise HTTPException(exc.status, str(exc))
+
+
+@router.post("/templates/from-copier/{copier_id}", status_code=201)
+async def create_template_from_copier(copier_id: str, body: TemplateFromCopierIn,
+                                       user: Annotated[dict, Depends(get_current_user)],
+                                       db: Annotated[Database, Depends(get_db)]):
+    try:
+        return {"template": copiers_svc.create_template_from_copier(
+            db, user["id"], copier_id, body.name)}
+    except CopierError as exc:
+        raise HTTPException(exc.status, str(exc))
+
+
+@router.post("/templates/{template_id}/create-copier", status_code=201)
+async def create_copier_from_template(template_id: str, body: CopierFromTemplateIn,
+                                      user: Annotated[dict, Depends(get_current_user)],
+                                      db: Annotated[Database, Depends(get_db)],
+                                      bus: Annotated[EventBus, Depends(get_bus)]):
+    _ensure_plan(user, db, "copiers")
+    data = body.model_dump()
+    data["followers"] = [f.model_dump() for f in body.followers]
+    try:
+        row = copiers_svc.copier_from_template(db, bus, user["id"], template_id, data)
+    except CopierError as exc:
+        raise HTTPException(exc.status, str(exc))
+    return {"copier": copiers_svc.serialize_copier(db, row)}
+
+
+@router.delete("/templates/{template_id}")
+async def delete_template(template_id: str,
+                          user: Annotated[dict, Depends(get_current_user)],
+                          db: Annotated[Database, Depends(get_db)]):
+    if not copiers_svc.delete_template(db, user["id"], template_id):
+        raise HTTPException(404, "template not found")
+    return {"deleted": True}
+
+
 @router.get("/{copier_id}")
 async def get_copier(copier_id: str,
                      user: Annotated[dict, Depends(get_current_user)],
@@ -123,6 +176,19 @@ async def copier_links(copier_id: str,
         return {"links": copiers_svc.links_for_copier(db, user["id"], copier_id)}
     except CopierError as exc:
         raise HTTPException(exc.status, str(exc))
+
+
+@router.post("/{copier_id}/pause")
+async def timed_pause(copier_id: str, body: CopierPauseIn,
+                      user: Annotated[dict, Depends(get_current_user)],
+                      db: Annotated[Database, Depends(get_db)],
+                      bus: Annotated[EventBus, Depends(get_bus)]):
+    """Quick-pause for N minutes; the copying engine auto-resumes afterwards."""
+    try:
+        row = copiers_svc.timed_pause(db, bus, user["id"], copier_id, body.minutes)
+    except CopierError as exc:
+        raise HTTPException(exc.status, str(exc))
+    return {"copier": copiers_svc.serialize_copier(db, row)}
 
 
 @router.post("/{copier_id}/copy-existing")

@@ -8,9 +8,11 @@ from fastapi import APIRouter, Depends, HTTPException
 from ..database import Database
 from ..deps import get_bus, get_brokers, get_current_user, get_db
 from ..events import EventBus
-from ..schemas import BindAccountIn
+from ..schemas import BindAccountIn, CertificateIn, ShareIn
 from ..services import accounts as accounts_svc
 from ..services.accounts import AccountError
+from ..services import sharing as sharing_svc
+from ..services.sharing import CertificateError, ShareError
 
 router = APIRouter(prefix="/accounts", tags=["accounts"])
 
@@ -70,6 +72,13 @@ async def bind_account(body: BindAccountIn,
     return {"account": accounts_svc.serialize_account(row)}
 
 
+@router.get("/shared/with-me")
+async def shared_with_me(user: Annotated[dict, Depends(get_current_user)],
+                         db: Annotated[Database, Depends(get_db)]):
+    """Accounts other users shared with me (view or manage scope)."""
+    return {"shared": sharing_svc.shared_with_me(db, user["id"])}
+
+
 @router.get("/{account_id}")
 async def get_account(account_id: str,
                       user: Annotated[dict, Depends(get_current_user)],
@@ -106,3 +115,51 @@ async def delete_account(account_id: str,
     if not ok:
         raise HTTPException(404, "account not found")
     return {"deleted": True}
+
+
+# ------------------------------------------------------------- sharing (v3.2)
+@router.get("/{account_id}/shares")
+async def list_shares(account_id: str,
+                      user: Annotated[dict, Depends(get_current_user)],
+                      db: Annotated[Database, Depends(get_db)]):
+    try:
+        return {"shares": sharing_svc.list_for_account(db, user["id"], account_id)}
+    except ShareError as exc:
+        raise HTTPException(exc.status, str(exc))
+
+
+@router.post("/{account_id}/shares", status_code=201)
+async def grant_share(account_id: str, body: ShareIn,
+                      user: Annotated[dict, Depends(get_current_user)],
+                      db: Annotated[Database, Depends(get_db)],
+                      bus: Annotated[EventBus, Depends(get_bus)]):
+    """Grant another user scoped access to this account (no credentials shared)."""
+    try:
+        return {"share": sharing_svc.grant(db, bus, user["id"], account_id,
+                                           body.grantee_user_id, body.scope)}
+    except ShareError as exc:
+        raise HTTPException(exc.status, str(exc))
+
+
+@router.delete("/{account_id}/shares/{share_id}")
+async def revoke_share(account_id: str, share_id: str,
+                       user: Annotated[dict, Depends(get_current_user)],
+                       db: Annotated[Database, Depends(get_db)],
+                       bus: Annotated[EventBus, Depends(get_bus)]):
+    if not sharing_svc.revoke(db, bus, user["id"], share_id):
+        raise HTTPException(404, "share not found")
+    return {"revoked": True}
+
+
+# -------------------------------------------------- performance certificates
+@router.post("/{account_id}/certificate", status_code=201)
+async def issue_certificate(account_id: str, body: CertificateIn,
+                            user: Annotated[dict, Depends(get_current_user)],
+                            db: Annotated[Database, Depends(get_db)],
+                            bus: Annotated[EventBus, Depends(get_bus)]):
+    """Freeze an analytics snapshot into a public, revocable certificate token."""
+    try:
+        return sharing_svc.issue_certificate(db, bus, user["id"], account_id,
+                                             body.metrics)
+    except CertificateError as exc:
+        raise HTTPException(exc.status, str(exc))

@@ -325,11 +325,35 @@ def _load_schema() -> str:
     return _SCHEMA
 
 
+def _copier_pro_columns(conn: sqlite3.Connection, cols: set[str]) -> None:
+    """005: add the copier-pro columns to an existing copiers table.
+
+    Guarded by PRAGMA so fresh databases (whose schema.sql already contains
+    the columns) are untouched. Re-checks PRAGMA when the passed set is stale.
+    """
+    if not cols:
+        return
+    live = {r[1] for r in conn.execute("PRAGMA table_info(copiers)")}
+    additions = [
+        ("paused_until", "TEXT"),
+        ("symbol_overrides", "TEXT NOT NULL DEFAULT '{}'"),
+        ("magic_filter", "TEXT NOT NULL DEFAULT '{}'"),
+        ("comment_filter", "TEXT NOT NULL DEFAULT '{}'"),
+        ("delay_min_sec", "REAL NOT NULL DEFAULT 0"),
+        ("delay_max_sec", "REAL NOT NULL DEFAULT 0"),
+    ]
+    for name, decl in additions:
+        if name not in live:
+            conn.execute(f"ALTER TABLE copiers ADD COLUMN {name} {decl}")
+
+
 def _migrate(conn: sqlite3.Connection) -> None:
     """Lightweight forward migrations for databases created by older builds."""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(copiers)")}
     if cols and "group_id" not in cols:
         conn.execute("ALTER TABLE copiers ADD COLUMN group_id TEXT")
+    # 005: copier-pro columns (PRAGMA-guarded so fresh schema.sql DBs skip)
+    _copier_pro_columns(conn, cols)
     # 004: link filled orders to their position (idempotent replay lookup)
     ocols = {r[1] for r in conn.execute("PRAGMA table_info(orders)")}
     add_004 = bool(ocols and "position_id" not in ocols)

@@ -29,7 +29,8 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Checkbox } from "@/components/ui/checkbox";
 import { toast } from "sonner";
-import { Copy, Pause, Play, ScrollText, Plus, Trash2, Zap } from "lucide-react";
+import { Copy, Eye, Pause, Play, ScrollText, Plus, Save, Timer, Trash2, Zap } from "lucide-react";
+import type { CopierTemplate } from "@/lib/types";
 
 const BLANK = {
   name: "",
@@ -58,6 +59,13 @@ const BLANK = {
   guard_min_equity: "0",
   guard_max_daily_loss: "0",
   guard_action: "close_all_and_pause",
+  magic_mode: "all",
+  magic_list: "",
+  comment_mode: "all",
+  comment_list: "",
+  overrides_json: "{}",
+  delay_min_sec: "0",
+  delay_max_sec: "0",
 };
 
 export function CopiersView() {
@@ -68,14 +76,19 @@ export function CopiersView() {
   const [busy, setBusy] = useState(false);
   const [logsFor, setLogsFor] = useState<Copier | null>(null);
   const [logs, setLogs] = useState<CopierLogEntry[] | null>(null);
+  const [templates, setTemplates] = useState<CopierTemplate[]>([]);
+  const [pauseFor, setPauseFor] = useState<Copier | null>(null);
+  const [pauseMinutes, setPauseMinutes] = useState("30");
 
   const load = async () => {
-    const [cp, ac] = await Promise.all([
+    const [cp, ac, tpl] = await Promise.all([
       api.get<{ copiers: Copier[] }>("copiers"),
       api.get<{ accounts: BrokerAccount[] }>("accounts"),
+      api.get<{ templates: CopierTemplate[] }>("copiers/templates"),
     ]);
     if (cp.ok) setCopiers(cp.data.copiers);
     if (ac.ok) setAccounts(ac.data.accounts);
+    if (tpl.ok) setTemplates(tpl.data.templates);
   };
   useEffect(() => {
     const initial = setTimeout(load, 0); // deferred fetch-on-mount
@@ -107,15 +120,17 @@ export function CopiersView() {
     }
     let symbol_map: Record<string, string> = {};
     let hours: Array<Record<string, unknown>> = [];
+    let symbol_overrides: Record<string, unknown> = {};
     try {
       symbol_map = JSON.parse(form.symbol_map_json || "{}");
       hours = JSON.parse(form.hours_json || "[]");
+      symbol_overrides = JSON.parse(form.overrides_json || "{}");
     } catch {
-      toast.error("Symbol map / trading hours must be valid JSON");
+      toast.error("Symbol map / trading hours / overrides must be valid JSON");
       return;
     }
     setBusy(true);
-    const res = await api.post<{ copier?: Copier; detail?: string }>("copiers", {
+    const payload: Record<string, unknown> = {
       name: form.name || "My Copier",
       master_account_id: form.master_account_id,
       risk_type: form.risk_type,
@@ -146,8 +161,20 @@ export function CopiersView() {
             action: form.guard_action,
           }
         : { enabled: false },
+      symbol_overrides,
+      magic_filter: {
+        mode: form.magic_mode,
+        list: form.magic_list.split(",").map((s) => s.trim()).filter(Boolean),
+      },
+      comment_filter: {
+        mode: form.comment_mode,
+        list: form.comment_list.split(",").map((s) => s.trim()).filter(Boolean),
+      },
+      delay_min_sec: parseFloat(form.delay_min_sec) || 0,
+      delay_max_sec: parseFloat(form.delay_max_sec) || 0,
       start_active: true,
-    });
+    };
+    const res = await api.post<{ copier?: Copier; detail?: string }>("copiers", payload);
     setBusy(false);
     if (res.ok && res.data.copier) {
       toast.success(`Copier "${res.data.copier.name}" is live`);
@@ -166,6 +193,61 @@ export function CopiersView() {
     if (res.ok) {
       toast.success(next === "active" ? "Copier resumed" : "Copier paused");
       load();
+    }
+  };
+
+  const setMonitor = async (c: Copier) => {
+    const next = c.status === "monitor" ? "active" : "monitor";
+    const res = await api.patch(`copiers/${c.id}`, { status: next });
+    if (res.ok) {
+      toast.success(next === "monitor"
+        ? "Monitor-only: existing legs are still closed, no new copies"
+        : "Copier fully active again");
+      load();
+    }
+  };
+
+  const quickPause = async (c: Copier, minutes: number) => {
+    const res = await api.post(`copiers/${c.id}/pause`, { minutes });
+    if (res.ok) {
+      toast.success(`Paused for ${minutes} min — auto-resumes`);
+      setPauseFor(null);
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Timed pause failed");
+    }
+  };
+
+  const saveTemplate = async (c: Copier) => {
+    const name = window.prompt("Template name", `${c.name} template`);
+    if (!name) return;
+    const res = await api.post(`copiers/templates/from-copier/${c.id}`, { name });
+    if (res.ok) {
+      toast.success(`Template "${name}" saved`);
+      load();
+    }
+  };
+
+  const applyTemplate = async (tplId: string) => {
+    if (!form.master_account_id || form.followers.length === 0) {
+      toast.error("Pick a master and followers first — the template only carries options");
+      return;
+    }
+    const res = await api.post<{ copier?: Copier }>(`copiers/templates/${tplId}/create-copier`, {
+      name: form.name || undefined,
+      master_account_id: form.master_account_id,
+      followers: form.followers.map((id) => ({ account_id: id })),
+      start_active: true,
+    });
+    if (res.ok && res.data.copier) {
+      toast.success(`Copier "${res.data.copier.name}" created from template`);
+      setOpen(false);
+      setForm({ ...BLANK });
+      load();
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Template apply failed");
     }
   };
 
@@ -263,6 +345,21 @@ export function CopiersView() {
                     {c.status === "active" ? <Pause className="mr-1 h-3.5 w-3.5" /> : <Play className="mr-1 h-3.5 w-3.5" />}
                     {c.status === "active" ? "Pause" : "Resume"}
                   </Button>
+                  <Button size="sm" variant="outline"
+                    className={c.status === "monitor" ? "border-sky-500/40 text-sky-300" : "border-border"}
+                    onClick={() => setMonitor(c)}
+                    title="Monitor existing: keep closing open legs, stop opening new copies">
+                    <Eye className="mr-1 h-3.5 w-3.5" /> {c.status === "monitor" ? "Watching" : "Monitor only"}
+                  </Button>
+                  {c.status === "active" && (
+                    <Button size="sm" variant="outline" className="border-border" onClick={() => { setPauseFor(c); setPauseMinutes("30"); }}
+                      title="Timed pause with auto-resume">
+                      <Timer className="mr-1 h-3.5 w-3.5" /> Quick pause
+                    </Button>
+                  )}
+                  <Button size="sm" variant="outline" className="border-border" onClick={() => saveTemplate(c)} title="Save options as a reusable template">
+                    <Save className="mr-1 h-3.5 w-3.5" /> Template
+                  </Button>
                   <Button size="sm" variant="outline" className="border-border" onClick={() => copyExisting(c)} title="Copy master's open trades now">
                     <Zap className="mr-1 h-3.5 w-3.5" /> Copy existing
                   </Button>
@@ -274,6 +371,11 @@ export function CopiersView() {
                   </Button>
                 </div>
               </div>
+              {c.paused_until && (
+                <div className="mt-3 rounded-lg border border-amber-500/25 bg-amber-500/5 px-3 py-2 text-xs text-amber-300/90">
+                  Timed pause until {new Date(c.paused_until).toLocaleString()} — auto-resumes, existing legs stay protected.
+                </div>
+              )}
               {c.equity_guard?.enabled && (
                 <div className="mt-3 rounded-lg border border-emerald-500/20 bg-emerald-500/5 px-3 py-2 text-xs text-emerald-300/80">
                   Equity protection ON — floor {c.equity_guard.min_equity ?? "—"}, max daily loss{" "}
@@ -304,6 +406,24 @@ export function CopiersView() {
             </TabsList>
 
             <TabsContent value="basic" className="mt-4 space-y-4">
+              {templates.length > 0 && (
+                <div className="space-y-2 rounded-lg border border-amber-500/25 bg-amber-500/5 p-3">
+                  <Label className="text-foreground/80">Start from a template</Label>
+                  <div className="flex flex-wrap gap-2">
+                    {templates.map((t) => (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() => applyTemplate(t.id)}
+                        className="rounded-md border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-xs font-medium text-amber-300 hover:bg-amber-500/20"
+                      >
+                        {t.name}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="text-xs text-muted-foreground">Applies the template options to the master + followers picked below.</p>
+                </div>
+              )}
               <div className="space-y-2">
                 <Label className="text-foreground/80">Copier name</Label>
                 <Input className="border-border bg-card" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Main Copier" />
@@ -481,6 +601,70 @@ export function CopiersView() {
                   <Input className="border-border bg-card" type="number" value={form.copy_expiry_min} onChange={(e) => setForm({ ...form, copy_expiry_min: e.target.value })} />
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label className="text-foreground/80">Magic number filter</Label>
+                <Select value={form.magic_mode} onValueChange={(v) => setForm({ ...form, magic_mode: v })}>
+                  <SelectTrigger className="border-border bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="border-border bg-background">
+                    <SelectItem value="all">Any magic</SelectItem>
+                    <SelectItem value="include">Only listed magics</SelectItem>
+                    <SelectItem value="exclude">Exclude listed magics</SelectItem>
+                    <SelectItem value="nonzero">Only EA trades (magic ≠ 0)</SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.magic_mode === "include" || form.magic_mode === "exclude" ? (
+                  <Input
+                    className="border-border bg-card"
+                    placeholder="12345, 777"
+                    value={form.magic_list}
+                    onChange={(e) => setForm({ ...form, magic_list: e.target.value })}
+                  />
+                ) : null}
+              </div>
+              <div className="space-y-2">
+                <Label className="text-foreground/80">Order comment filter</Label>
+                <Select value={form.comment_mode} onValueChange={(v) => setForm({ ...form, comment_mode: v })}>
+                  <SelectTrigger className="border-border bg-card">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent className="border-border bg-background">
+                    <SelectItem value="all">Any comment</SelectItem>
+                    <SelectItem value="include">Only comments containing</SelectItem>
+                    <SelectItem value="exclude">Exclude comments containing</SelectItem>
+                  </SelectContent>
+                </Select>
+                {form.comment_mode !== "all" && (
+                  <Input
+                    className="border-border bg-card"
+                    placeholder="news, grid, scalp"
+                    value={form.comment_list}
+                    onChange={(e) => setForm({ ...form, comment_list: e.target.value })}
+                  />
+                )}
+              </div>
+              <div className="space-y-2">
+                <Label className="text-foreground/80">Per-symbol overrides (JSON)</Label>
+                <Textarea
+                  className="border-border bg-card font-mono text-xs"
+                  rows={3}
+                  placeholder='{"XAUUSD": {"risk_type": "fixed_lot", "risk_params": {"lot": 0.2}}}'
+                  value={form.overrides_json}
+                  onChange={(e) => setForm({ ...form, overrides_json: e.target.value })}
+                />
+                <p className="text-xs text-muted-foreground">Any copier option, specialised per symbol — the rest keep the defaults.</p>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label className="text-foreground/80">Min copy delay (sec)</Label>
+                  <Input className="border-border bg-card" type="number" value={form.delay_min_sec} onChange={(e) => setForm({ ...form, delay_min_sec: e.target.value })} />
+                </div>
+                <div className="space-y-2">
+                  <Label className="text-foreground/80">Max copy delay (sec, 0 = ∞)</Label>
+                  <Input className="border-border bg-card" type="number" value={form.delay_max_sec} onChange={(e) => setForm({ ...form, delay_max_sec: e.target.value })} />
+                </div>
+              </div>
               <div className="flex items-center justify-between rounded-lg border border-border bg-card/50 px-3 py-2.5">
                 <span className="text-sm text-foreground/80">Strict close <span className="text-muted-foreground">(always close follower legs when master closes)</span></span>
                 <Switch checked={form.strict_close} onCheckedChange={(v) => setForm({ ...form, strict_close: v })} />
@@ -563,6 +747,37 @@ export function CopiersView() {
               ))}
             </div>
           </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* ---------- timed pause dialog ---------- */}
+      <Dialog open={pauseFor !== null} onOpenChange={(o) => !o && setPauseFor(null)}>
+        <DialogContent className="border-border bg-background sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-foreground">Quick pause — {pauseFor?.name}</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              New copies stop immediately; open legs keep closing with the master. Auto-resumes when the timer ends.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex flex-wrap gap-2">
+            {[15, 30, 60, 240].map((m) => (
+              <Button key={m} size="sm" variant="outline" className="border-border"
+                onClick={() => pauseFor && quickPause(pauseFor, m)}>
+                {m < 60 ? `${m} min` : `${m / 60} h`}
+              </Button>
+            ))}
+          </div>
+          <div className="flex items-end gap-2">
+            <div className="flex-1 space-y-2">
+              <Label className="text-foreground/80">Custom (minutes)</Label>
+              <Input className="border-border bg-card" type="number" min={1} max={10080}
+                value={pauseMinutes} onChange={(e) => setPauseMinutes(e.target.value)} />
+            </div>
+            <Button className="bg-amber-500 text-zinc-950 hover:bg-primary"
+              onClick={() => pauseFor && quickPause(pauseFor, parseFloat(pauseMinutes) || 30)}>
+              <Timer className="mr-1 h-4 w-4" /> Pause
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

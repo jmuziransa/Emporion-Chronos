@@ -97,6 +97,11 @@ class CopierIn(BaseModel):
     strict_close: bool = True
     copy_existing_on_create: bool = False
     equity_guard: dict = Field(default_factory=dict)
+    symbol_overrides: dict = Field(default_factory=dict)
+    magic_filter: dict = Field(default_factory=dict)
+    comment_filter: dict = Field(default_factory=dict)
+    delay_min_sec: float = 0
+    delay_max_sec: float = 0
     start_active: bool = True
 
 
@@ -123,6 +128,52 @@ class CopierPatch(BaseModel):
     strict_close: Optional[bool] = None
     copy_existing_on_create: Optional[bool] = None
     equity_guard: Optional[dict] = None
+    symbol_overrides: Optional[dict] = None
+    magic_filter: Optional[dict] = None
+    comment_filter: Optional[dict] = None
+    delay_min_sec: Optional[float] = None
+    delay_max_sec: Optional[float] = None
+
+
+class CopierPauseIn(BaseModel):
+    minutes: float = Field(gt=0, le=10080)
+
+
+class TemplateIn(BaseModel):
+    name: str = Field(min_length=1, max_length=64)
+    config: dict = Field(default_factory=dict)
+
+
+class TemplateFromCopierIn(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=64)
+
+
+class CopierFromTemplateIn(BaseModel):
+    name: Optional[str] = Field(default=None, max_length=64)
+    master_account_id: str
+    followers: list[FollowerIn]
+    risk_params: Optional[dict] = None
+    start_active: bool = True
+
+
+# ---------------------------------------------------------------- sharing
+class ShareIn(BaseModel):
+    grantee_user_id: str
+    scope: str = "view"          # view | manage
+
+
+class CertificateIn(BaseModel):
+    metrics: dict = Field(default_factory=dict)
+
+
+# ---------------------------------------------------------------- community
+class FeatureRequestIn(BaseModel):
+    title: str = Field(min_length=3, max_length=120)
+    body: str = Field(default="", max_length=4000)
+
+
+class FeatureStatusIn(BaseModel):
+    status: str                  # open | planned | shipped | declined
 
 
 # ---------------------------------------------------------------- trading

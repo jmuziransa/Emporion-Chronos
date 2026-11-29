@@ -36,6 +36,8 @@ ROUTER_MODULES = (
     "app.api.automation",
     "app.api.integrations",
     "app.api.bridges_api",
+    # --- v3.2 ---
+    "app.api.community",
 )
 
 ALL_ROUTERS = []

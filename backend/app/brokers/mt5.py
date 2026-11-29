@@ -152,6 +152,7 @@ class MT5HTTPAdapter(BrokerAdapter):
                 tp=float(p["tp"]) if p.get("tp") else None,
                 profit=float(p.get("profit", 0.0)),
                 comment=p.get("comment", "") or "",
+                magic=str(p.get("magic", "") or ""),
                 opened_at=_iso(p.get("time")),
             ))
         return out

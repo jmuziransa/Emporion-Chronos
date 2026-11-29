@@ -64,3 +64,65 @@ def map_symbol(master_symbol: str, symbol_map: dict,
         if fs.split(".")[0].rstrip("#!") == normalized:
             return fs, True
     return master_symbol, False
+
+
+def magic_allowed(magic: str, magic_filter: dict) -> bool:
+    """Magic-number filter.  modes: all | include | exclude | nonzero.
+
+    `magic` is the master position's magic identifier ("" or "0" = none).
+    """
+    mode = (magic_filter or {}).get("mode", "all")
+    lst = {str(v) for v in (magic_filter or {}).get("list", [])}
+    m = str(magic or "")
+    if mode == "include":
+        return m in lst
+    if mode == "exclude":
+        return m not in lst
+    if mode == "nonzero":
+        return m not in ("", "0")
+    return True
+
+
+def comment_allowed(comment: str, comment_filter: dict) -> bool:
+    """Order-comment filter.  modes: all | include | exclude.
+
+    `include`/`exclude` match on case-insensitive substring against any of
+    the configured terms — partial comments are the norm on live brokers.
+    """
+    mode = (comment_filter or {}).get("mode", "all")
+    terms = [str(t).lower() for t in (comment_filter or {}).get("list", []) if str(t)]
+    c = str(comment or "").lower()
+    if not terms:
+        return True
+    if mode == "include":
+        return any(t in c for t in terms)
+    if mode == "exclude":
+        return not any(t in c for t in terms)
+    return True
+
+
+def in_delay_window(opened_at: str | None, delay_min_sec: float,
+                    delay_max_sec: float, when: datetime | None = None) -> bool:
+    """Copy-delay window.  min = skip copies that are too fresh (deliberate
+    delay), max = skip copies that are too old (staleness guard).
+
+    A missing opened_at passes only when no minimum is configured (we cannot
+    age-gate what we cannot date).  Both bounds are inclusive; 0 disables.
+    """
+    if delay_min_sec <= 0 and delay_max_sec <= 0:
+        return True
+    if not opened_at:
+        return delay_min_sec <= 0
+    when = when or _now_utc()
+    try:
+        opened = datetime.fromisoformat(str(opened_at).replace("Z", "+00:00"))
+    except ValueError:
+        return delay_min_sec <= 0
+    if opened.tzinfo is None:
+        opened = opened.replace(tzinfo=timezone.utc)
+    age = (when - opened).total_seconds()
+    if delay_min_sec > 0 and age < delay_min_sec:
+        return False
+    if delay_max_sec > 0 and age > delay_max_sec:
+        return False
+    return True

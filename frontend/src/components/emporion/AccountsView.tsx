@@ -24,7 +24,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
-import { Plus, RefreshCw, Trash2, Unplug } from "lucide-react";
+import { Plus, RefreshCw, Share2, Trash2, Unplug } from "lucide-react";
+import type { AccountShare, SharedAccount } from "@/lib/types";
 
 const PLATFORM_FIELDS: Record<
   string,
@@ -54,10 +55,19 @@ export function AccountsView() {
   const [label, setLabel] = useState("");
   const [creds, setCreds] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
+  const [shareFor, setShareFor] = useState<BrokerAccount | null>(null);
+  const [shareEmail, setShareEmail] = useState("");
+  const [shareScope, setShareScope] = useState("view");
+  const [shares, setShares] = useState<AccountShare[]>([]);
+  const [sharedWithMe, setSharedWithMe] = useState<SharedAccount[]>([]);
 
   const load = async () => {
-    const res = await api.get<{ accounts: BrokerAccount[] }>("accounts");
+    const [res, shared] = await Promise.all([
+      api.get<{ accounts: BrokerAccount[] }>("accounts"),
+      api.get<{ shared: SharedAccount[] }>("accounts/shared/with-me"),
+    ]);
     if (res.ok) setAccounts(res.data.accounts);
+    if (shared.ok) setSharedWithMe(shared.data.shared);
   };
   useEffect(() => {
     const initial = setTimeout(load, 0); // deferred fetch-on-mount
@@ -103,6 +113,42 @@ export function AccountsView() {
     }
   };
 
+  const openShare = async (a: BrokerAccount) => {
+    setShareFor(a);
+    setShareEmail("");
+    setShareScope("view");
+    setShares([]);
+    const res = await api.get<{ shares: AccountShare[] }>(`accounts/${a.id}/shares`);
+    if (res.ok) setShares(res.data.shares);
+  };
+
+  const grantShare = async () => {
+    if (!shareFor) return;
+    const res = await api.post<{ detail?: string }>(`accounts/${shareFor.id}/shares`, {
+      grantee_user_id: shareEmail.trim(),
+      scope: shareScope,
+    });
+    if (res.ok) {
+      toast.success(`Shared with ${shareEmail} (${shareScope})`);
+      setShareEmail("");
+      const list = await api.get<{ shares: AccountShare[] }>(`accounts/${shareFor.id}/shares`);
+      if (list.ok) setShares(list.data.shares);
+    } else {
+      const detail = (res.data as { detail?: string })?.detail;
+      toast.error(typeof detail === "string" ? detail : "Share failed");
+    }
+  };
+
+  const revokeShare = async (shareId: string) => {
+    if (!shareFor) return;
+    const res = await api.del(`accounts/${shareFor.id}/shares/${shareId}`);
+    if (res.ok) {
+      toast.success("Access revoked");
+      const list = await api.get<{ shares: AccountShare[] }>(`accounts/${shareFor.id}/shares`);
+      if (list.ok) setShares(list.data.shares);
+    }
+  };
+
   const fields = PLATFORM_FIELDS[platform] || [];
 
   return (
@@ -136,6 +182,9 @@ export function AccountsView() {
                   </div>
                 </div>
                 <div className="flex gap-1">
+                  <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-sky-400" onClick={() => openShare(a)} title="Share account">
+                    <Share2 className="h-4 w-4" />
+                  </Button>
                   <Button size="icon" variant="ghost" className="h-8 w-8 text-muted-foreground hover:text-warn" onClick={() => sync(a.id)} title="Sync">
                     <RefreshCw className="h-4 w-4" />
                   </Button>
@@ -159,6 +208,23 @@ export function AccountsView() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {sharedWithMe.length > 0 && (
+        <div className="rounded-xl border border-sky-500/25 bg-sky-500/5 p-4">
+          <div className="text-sm font-semibold text-sky-300">Shared with me</div>
+          <div className="mt-2 flex flex-wrap gap-2">
+            {sharedWithMe.map((s) => (
+              <span key={s.share_id} className="flex items-center gap-2 rounded-md border border-sky-500/25 bg-background/60 px-3 py-1.5 text-xs text-muted-foreground">
+                <PlatformBadge platform={s.platform} /> {s.label}
+                <span className="rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-sky-300">{s.scope}</span>
+              </span>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-muted-foreground/70">
+            These accounts belong to other users who granted you access — use them as master or follower in your copiers.
+          </p>
         </div>
       )}
 
@@ -224,6 +290,60 @@ export function AccountsView() {
               {busy ? "Binding…" : "Bind Account"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* ---------- share dialog ---------- */}
+      <Dialog open={shareFor !== null} onOpenChange={(o) => !o && setShareFor(null)}>
+        <DialogContent className="border-border bg-background sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-foreground">Share — {shareFor?.label}</DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              Grant another user access without ever sharing your broker credentials. Revocable at any time.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label className="text-foreground/80">User email</Label>
+              <Input
+                className="border-border bg-card"
+                placeholder="trader@example.com"
+                value={shareEmail}
+                onChange={(e) => setShareEmail(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <Label className="text-foreground/80">Scope</Label>
+              <Select value={shareScope} onValueChange={setShareScope}>
+                <SelectTrigger className="border-border bg-card">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="border-border bg-background">
+                  <SelectItem value="view">View — metrics & trades only</SelectItem>
+                  <SelectItem value="manage">Manage — may use in copiers</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <Button onClick={grantShare} disabled={!shareEmail.trim()} className="w-full bg-amber-500 text-zinc-950 hover:bg-primary">
+              <Share2 className="mr-1 h-4 w-4" /> Grant access
+            </Button>
+            {shares.length > 0 && (
+              <div className="space-y-2 rounded-lg border border-border bg-card/50 p-3">
+                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Active shares</div>
+                {shares.map((s) => (
+                  <div key={s.id} className="flex items-center justify-between text-sm">
+                    <span className="text-foreground/80">
+                      {s.grantee_email ?? s.grantee_user_id.slice(0, 8)}
+                      <span className="ml-2 rounded bg-sky-500/15 px-1.5 py-0.5 font-mono text-[10px] uppercase text-sky-300">{s.scope}</span>
+                    </span>
+                    <Button size="sm" variant="ghost" className="h-7 text-muted-foreground hover:text-down" onClick={() => revokeShare(s.id)}>
+                      Revoke
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
         </DialogContent>
       </Dialog>
     </div>

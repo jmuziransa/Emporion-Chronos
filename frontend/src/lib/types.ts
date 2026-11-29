@@ -50,7 +50,8 @@ export interface Copier {
   master_label: string;
   master_platform: string;
   group_id: string | null;
-  status: "active" | "paused";
+  status: "active" | "monitor" | "paused";
+  paused_until: string | null;
   risk_type: RiskType;
   risk_params: Record<string, number>;
   copy_sl: boolean;
@@ -69,10 +70,59 @@ export interface Copier {
   strict_close: boolean;
   copy_existing_on_create: boolean;
   equity_guard: EquityGuard;
+  symbol_overrides: Record<string, { risk_type?: RiskType; risk_params?: Record<string, number>; reverse_mode?: boolean }>;
+  magic_filter: { mode: "all" | "include" | "exclude" | "nonzero"; list: string[] };
+  comment_filter: { mode: "all" | "include" | "exclude"; list: string[] };
+  delay_min_sec: number;
+  delay_max_sec: number;
   created_at: string;
   updated_at: string;
   followers: CopierFollower[];
   stats: Record<string, number>;
+}
+
+export interface CopierTemplate {
+  id: string;
+  name: string;
+  config: Record<string, unknown>;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SharedAccount {
+  share_id: string;
+  account_id: string;
+  scope: "view" | "manage";
+  label: string;
+  platform: string;
+  balance: number | null;
+  equity: number | null;
+  currency: string;
+  owner_user_id: string;
+  shared_at: string;
+}
+
+export interface AccountShare {
+  id: string;
+  account_id: string;
+  owner_user_id: string;
+  grantee_user_id: string;
+  grantee_email?: string;
+  scope: "view" | "manage";
+  revoked_at: string | null;
+  created_at: string;
+}
+
+export interface FeatureRequest {
+  id: string;
+  title: string;
+  body: string;
+  status: "open" | "planned" | "shipped" | "declined";
+  author: string;
+  votes: number;
+  voted: boolean;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Order {
