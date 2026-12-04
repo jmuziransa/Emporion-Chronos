@@ -1,0 +1,26 @@
+{
+  "mt5": {
+    "XAUUSDm": "XAUUSD",
+    "GOLD": "XAUUSD",
+    "XAUUSD.r": "XAUUSD",
+    "BTCUSDm": "BTCUSD",
+    "BTCUSDT": "BTCUSD",
+    "EURUSDm": "EURUSD",
+    "EURUSD.": "EURUSD",
+    "GBPUSDm": "GBPUSD",
+    "USDJPYm": "USDJPY",
+    "SPXm": "SPX",
+    "US500": "SPX"
+  },
+  "exness": {
+    "XAUUSD": "XAUUSD",
+    "GOLD": "XAUUSD",
+    "BTCUSD": "BTCUSD",
+    "EURUSD": "EURUSD"
+  },
+  "binance": {
+    "BTCUSDT": "BTCUSD",
+    "ETHUSDT": "ETHUSD",
+    "SOLUSDT": "SOLUSD"
+  }
+}

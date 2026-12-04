@@ -1,0 +1,17 @@
+# Core Trading Dependencies
+MetaTrader5
+pandas
+numpy
+pandas-ta
+fastapi
+uvicorn
+jinja2
+python-multipart
+flet
+python-dotenv
+plotly
+requests
+
+# Optional but recommended for better stability
+setuptools
+wheel

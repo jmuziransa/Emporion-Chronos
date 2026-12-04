@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head><title>Strategies</title></head>
+<body>
+<h1>Strategies Management</h1>
+<h2>Available Files:</h2>
+<ul>
+{% for file in strategy_files %}
+    <li>{{ file }}</li>
+{% endfor %}
+</ul>
+<h2>Active in Config:</h2>
+<pre>{{ config_strategies | tojson(indent=2) }}</pre>
+<p>Edit config.json directly or via Config page to enable/disable.</p>
+<a href="/">Back to Dashboard</a>
+</body>
+</html>

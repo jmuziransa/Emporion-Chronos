@@ -1,0 +1,62 @@
+{
+  "symbols": ["XAUUSDz", "EURUSDz"],
+  "lot_size": 0.01,
+  "max_trades_per_symbol": 10,
+  "risk_per_trade": 0.01,
+  "max_daily_drawdown": 0.05,
+  "trading_hours": {
+    "start": "00:00",
+    "end": "23:59"
+  },
+  "strategies": [
+    {
+      "name": "scalp_strategy",
+      "enabled": true,
+      "weight": 1.0,
+      "custom_config": {
+        "risk_per_trade": 0.008,
+        "max_trades": 3,
+        "timeframe": "M5",
+        "preferred_sl_pips": 20,
+        "preferred_tp_pips": 40,
+        "require_htf_alignment": false
+      }
+    },
+    {
+      "name": "trend_strategy",
+      "enabled": true,
+      "weight": 0.8,
+      "custom_config": {
+        "risk_per_trade": 0.015,
+        "max_trades": 2,
+        "timeframe": "H1",
+        "preferred_sl_pips": 50,
+        "preferred_tp_pips": 150
+      }
+    },
+    {
+      "name": "reversal_strategy",
+      "enabled": true,
+      "weight": 0.7,
+      "custom_config": {
+        "risk_per_trade": 0.012,
+        "max_trades": 3,
+        "timeframe": "M5",
+        "preferred_sl_pips": 25,
+        "preferred_tp_pips": 60,
+        "require_htf_alignment": false
+      }
+    }
+  ],
+  "mt5": {
+    "account": 12345678,
+    "password": "your_password",
+    "server": "your_broker_server"
+  },
+  "data": {
+    "timeframes": {
+      "main": "M5",
+      "higher": "H1"
+    }
+  }
+}

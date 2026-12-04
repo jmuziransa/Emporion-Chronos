@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>{{ title }} Dashboard</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f4f4f4; }
+        .card { background: white; padding: 20px; margin: 10px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { padding: 8px; text-align: left; border-bottom: 1px solid #ddd; }
+        .log { font-family: monospace; font-size: 0.9em; }
+    </style>
+</head>
+<body>
+    <h1>🚀 MT5 Trading Bot Control Panel</h1>
+    
+    <div class="card">
+        <h2>Status: {{ status }}</h2>
+        <a href="/config">Edit Config</a> | 
+        <a href="/strategies">Manage Strategies</a> | 
+        <a href="/trades">Trade History</a>
+    </div>
+
+    <div class="card">
+        <h2>Recent Activity Logs</h2>
+        <div class="log">
+            {% for log in logs %}
+                <div>{{ log }}</div>
+            {% endfor %}
+        </div>
+    </div>
+
+    <script>
+        // Auto refresh every 10s
+        setTimeout(() => location.reload(), 10000);
+    </script>
+</body>
+</html>

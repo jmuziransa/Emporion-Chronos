@@ -6,10 +6,13 @@ __pycache__/
 *.py[cod]
 .venv/
 venv/
+env/
 .pytest_cache/
 *.db
 *.db-wal
 *.db-shm
+*.sqlite
+*.sqlite3
 backend/.secrets/
 backend/.env
 
@@ -17,10 +20,34 @@ backend/.env
 node_modules/
 .next/
 out/
+dist/
 build/
+.turbo/
+.cache/
+coverage/
+.nyc_output/
 frontend/.env*.local
 *.tsbuildinfo
 next-env.d.ts
+
+# Build outputs / caches / archives
+*.zst
+*.tmp
+*.temp
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+
+# Env / secrets
+.env
+.env.*
+.env.local
+.env.production
+.env.development
+!.env.example
+!*.env.example
 
 # OS / editor
 .DS_Store

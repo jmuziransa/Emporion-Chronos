@@ -1,0 +1,16 @@
+{
+  "GOLD": "XAUUSD",
+  "XAU": "XAUUSD",
+  "SPOTGOLD": "XAUUSD",
+  "BTC": "BTCUSD",
+  "BITCOIN": "BTCUSD",
+  "ETH": "ETHUSD",
+  "ETHER": "ETHUSD",
+  "SOL": "SOLUSD",
+  "EUR": "EURUSD",
+  "GBP": "GBPUSD",
+  "JPY": "USDJPY",
+  "SPX": "SPX",
+  "S&P": "SPX",
+  "SP500": "SPX"
+}
