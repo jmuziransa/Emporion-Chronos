@@ -1,0 +1,84 @@
+# Emporion Chronos — the deployment topology (Plan §30.6, §16.3, D52)
+#
+#   docker compose up --build                 → the platform profile
+#   docker compose --profile monitor up -d    → + the WorldMonitor stack
+#
+# Environments (§30.6): staging and production differ by configuration and
+# secrets, not by structure. The database never runs in the same container
+# lifecycle as the app — it is a supervised Postgres with WAL archiving.
+
+services:
+  # --- the platform profile -------------------------------------------------
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: emporion
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-emporion-dev}
+      POSTGRES_DB: emporion
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emporion"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    # §22's sizing: 512 MiB provisioned at 200 symbols, LRU eviction
+    command: ["redis-server", "--maxmemory", "512mb", "--maxmemory-policy", "allkeys-lru"]
+    volumes:
+      - redis-data:/data
+    restart: unless-stopped
+
+  backend:
+    build: ./backend
+    environment:
+      EMPORION_DATABASE_URL: postgresql+psycopg://emporion:${POSTGRES_PASSWORD:-emporion-dev}@postgres:5432/emporion
+      EMPORION_REDIS_URL: redis://redis:6379/0
+      EMPORION_SECRET_KEY: ${EMPORION_SECRET_KEY:?set a 32+ byte secret}
+      EMPORION_SIDECAR_URL: http://sidecar:7777
+      EMPORION_MONITOR_BASE_URL: http://worldmonitor:3080
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  sidecar:
+    # localhost-only inside the compose network; the core is its sole client (§12)
+    build:
+      context: .
+      dockerfile: sidecar/Dockerfile
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000
+      NEXT_PUBLIC_MONITOR_EMBED_URL: http://localhost:3080/embed
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    restart: unless-stopped
+
+  # --- the monitor compose profile (§16.3, D52) -------------------------------
+  # WorldMonitor runs UNMODIFIED from its own vendored compose at
+  # monitoring/worldmonitor/docker-compose.yml — app + Redis (256 MB LRU) +
+  # redis-rest + the relay that seeds keyless public sources every 15
+  # minutes, at host port 3080. It is never patched, only mirror re-synced,
+  # so the platform brings it up through the vendored file verbatim:
+  #
+  #   scripts/monitor-up.sh     # four operator-generated secrets required
+  #
+  # (kept out of this file so the vendored tree is the single source of the
+  #  monitor stack's definition — D52's no-redesign rule)
+
+volumes:
+  postgres-data:
+  redis-data:

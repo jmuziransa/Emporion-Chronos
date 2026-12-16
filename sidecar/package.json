@@ -1,0 +1,13 @@
+{
+  "name": "emporion-chronos-sidecar",
+  "version": "0.1.0",
+  "description": "Emporion Chronos Node sidecar — the unmodified LuxAlgo cores (PineTS) behind localhost-only interfaces. AGPL-3.0 glue (Plan §11 Option B, decision B1).",
+  "main": "server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "license": "AGPL-3.0",
+  "private": true
+}

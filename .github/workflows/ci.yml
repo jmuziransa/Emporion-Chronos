@@ -29,6 +29,26 @@ jobs:
       - name: Check dependency inventory
         run: python scripts/check_manifest.py
 
+  sidecar-tests:
+    # Phase 0.5: the Node sidecar serves the unmodified LuxAlgo cores —
+    # build the core bundle, then run the sidecar's own suite.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Build the PineTS core bundle (unmodified, D30)
+        working-directory: assistance/PineTS
+        run: |
+          npm ci --no-audit --no-fund
+          npm run generate:ta-index
+          npm run generate:math-index
+          npm run build:dev:cjs
+      - name: Run sidecar tests
+        working-directory: sidecar
+        run: node --test
+
   frontend-build:
     runs-on: ubuntu-latest
     steps:

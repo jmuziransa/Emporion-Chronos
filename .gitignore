@@ -47,6 +47,9 @@ parquet/
 *.parquet
 !backend/tests/fixtures/**/*.parquet
 
+# Sourcemaps of the vendored cores' built bundles (build artifacts, not source)
+assistance/PineTS/dist/*.map
+
 # Note: assistance/, monitoring/worldmonitor, and sidecar/ ARE committed
 # (vendored trees — see THIRD-PARTY-NOTICES.md), so they are NOT ignored here,
 # except the two bulk trees below (decisions B2/B5, kept locally for reference).

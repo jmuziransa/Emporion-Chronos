@@ -11,7 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import alerts_router, auth_router, copier_logs_router, copiers_router
+from .api import alerts_router, auth_router, copier_logs_router, copiers_router, monitor_router
 from .core.config import get_settings
 from .core.db import init_db
 from .core.events import get_bus
@@ -42,6 +42,7 @@ def create_app() -> FastAPI:
     app.include_router(copiers_router)
     app.include_router(copier_logs_router)
     app.include_router(alerts_router)
+    app.include_router(monitor_router)
 
     @app.get("/api/health")
     def health() -> dict:
