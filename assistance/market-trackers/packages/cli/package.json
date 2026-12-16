@@ -1,0 +1,51 @@
+{
+  "name": "@luxalgo/market-trackers-cli",
+  "version": "0.1.0",
+  "description": "The LuxAlgo Market Trackers CLI \u2014 sync the public record of US markets to a local database, serve it over MCP, and export it as JSON dumps. `market-trackers sync | serve | export | status | canary`.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "market-trackers": "dist/index.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "!dist/**/*.test.*"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/LuxAlgo/market-trackers.git",
+    "directory": "packages/cli"
+  },
+  "homepage": "https://www.luxalgo.com/market-trackers/",
+  "bugs": "https://github.com/LuxAlgo/market-trackers/issues",
+  "keywords": [
+    "cli",
+    "congress-trades",
+    "insider-trading",
+    "sec",
+    "edgar",
+    "open-data"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@luxalgo/market-trackers-core": "workspace:^",
+    "@luxalgo/market-trackers-mcp": "workspace:^",
+    "commander": "^13.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.0",
+    "vitest": "^3.2.0"
+  },
+  "engines": {
+    "node": ">=20.9"
+  },
+  "publishConfig": {
+    "access": "public"
+  }
+}

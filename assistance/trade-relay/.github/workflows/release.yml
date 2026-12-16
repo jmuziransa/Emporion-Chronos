@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  # Manual release from the version-bumped commit on main, for when the tag
+  # cannot be pushed from where the release is cut.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  # Required for npm trusted publishing (OIDC) and provenance attestations.
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          # Node 24 ships npm 11.5.1+, required for trusted publishing (OIDC).
+          # Node 22's npm 10 silently falls back to token auth and fails.
+          node-version: 24
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+      - run: node scripts/check-licenses.mjs
+      # No NODE_AUTH_TOKEN: npm uses OIDC trusted publishing (configured in the
+      # package settings on npmjs.com), which also generates provenance.
+      - run: npm publish --provenance --access public

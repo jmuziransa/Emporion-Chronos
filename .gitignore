@@ -48,4 +48,11 @@ parquet/
 !backend/tests/fixtures/**/*.parquet
 
 # Note: assistance/, monitoring/worldmonitor, and sidecar/ ARE committed
-# (vendored trees — see THIRD-PARTY-NOTICES.md), so they are NOT ignored here.
+# (vendored trees — see THIRD-PARTY-NOTICES.md), so they are NOT ignored here,
+# except the two bulk trees below (decisions B2/B5, kept locally for reference).
+
+# ~865 MB of regenerating CC0 data dumps — fetched at runtime instead (B2)
+assistance/market-trackers-data/
+# ~508 MB tree dominated by prebuilt Windows boost binaries — fallback
+# reference only, vendor-the-protocol rule (B5)
+assistance/mtapi/
