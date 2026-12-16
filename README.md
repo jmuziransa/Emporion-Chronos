@@ -107,14 +107,15 @@ the gates). Progress is committed phase by phase:
 - [x] Phase 0.5 — data plane + chart: quality gate, rollup to
       Redis/Postgres/Parquet, Node sidecar with the unmodified LuxAlgo cores,
       AGPL decision recorded, WorldMonitor vendored — Plan §§12–13, 21, 50
-- [x] Phase 1 — the MLP: order rail, paper venue, adapter skeleton, MT5 fleet
-      and bridge, copy engine v2 (accounts, not just terminals), journal
-      auto-feed, reconciliation, alert path, manual terminal — Plan §§15, 18, 35, 48
-- [x] Phase 2 — depth: honest backtester (walk-forward, Monte Carlo, cost
+- [~] Phase 1 — the MLP: **order rail shipped** (seven rails in fixed order,
+      audit chain, adapter skeleton, paper venue, kill switch — §48/§45).
+      Remaining: venues/accounts/orders API, reconciliation cycle, copy
+      engine v2 leader-diff, MT5 bridge, the terminal frontend
+- [ ] Phase 2 — depth: honest backtester (walk-forward, Monte Carlo, cost
       model, golden snapshots), optimizer with fragility radius, bot pool,
       Match-Trader and TradeLocker adapters, hardening (vault, live ceremony,
-      audit chain, kill switch) — Plan §§14, 25, 44–47, 52, 56
-- [x] Phase 3 — growth: no-code builder, converters, MCP surface, webhooks,
+      kill switch UX) — Plan §§14, 25, 44–47, 52, 56
+- [ ] Phase 3 — growth: no-code builder, converters, MCP surface, webhooks,
       community + certificates + marketplace, portfolio/tax, PWA kill switch —
       Plan §§29, 37, 39–40, 53, 58–60
 - [ ] Continuous — operate, verify, decide (§42)
