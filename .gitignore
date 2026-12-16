@@ -1,0 +1,51 @@
+# --- Emporion Chronos ---
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+
+# Data & secrets — never commit runtime state or credentials
+*.db
+*.sqlite3
+data/
+.env
+.env.*
+!.env.example
+secrets/
+*.pem
+*.key
+!docs/**/*.pem.md
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp
+
+# Local scratch
+*.log
+.DS_Store
+tmp/
+.tmp/
+
+# Market data generated at runtime (Parquet archive lives outside git; D28 policy)
+parquet/
+*.parquet
+!backend/tests/fixtures/**/*.parquet
+
+# Note: assistance/, monitoring/worldmonitor, and sidecar/ ARE committed
+# (vendored trees — see THIRD-PARTY-NOTICES.md), so they are NOT ignored here.

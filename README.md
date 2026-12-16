@@ -1,0 +1,130 @@
+# Emporion Chronos
+
+**One platform. Every market. Every strategy.**
+
+Emporion Chronos is a self-hostable universal trading platform built to the
+Emporion Chronos Master Plan (Build Edition, December 14, 2026): research,
+execution, copy trading, bot hosting, an honest backtester, a manual terminal,
+and a certified public record — on one rail, with one record of truth.
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│  Browser tier — the terminal (Next.js + Vela charts + Pine Web Worker)  │
+├──────────────────────────────────────────────────────────────────────────┤
+│  Node sidecar — Vela + PineTS behind interfaces (localhost only)         │
+├──────────────────────────────────────────────────────────────────────────┤
+│  Python core — FastAPI: engines, relay, vault, audit chain               │
+├──────────────────────────────────────────────────────────────────────────┤
+│  Data plane — Postgres (record) · Redis (hot) · DuckDB (analyst)         │
+│                Parquet (immutable archive)                                │
+├──────────────────────────────────────────────────────────────────────────┤
+│  Venues & terminals — adapters (paper, Match-Trader, TradeLocker, MT5    │
+│  bridge, crypto, US equities) · terminal machines                         │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+## The plan's load-bearing rules
+
+These rules come from the Master Plan and this codebase enforces them:
+
+1. **One rail for every surface.** Chart clicks, the ticket, Pine strategies,
+   bots, copy legs, and MCP agents all form *intents* with a client order id
+   and pass the same seven relay rails, in fixed order: allowlist → position
+   cap → daily loss cutoff → duplicate protection → trading hours →
+   orders-per-day ceiling → kill switch (Plan §48.2). Exits are always allowed.
+2. **Postgres is the source of record.** Redis holds hot bars and ticks,
+   Parquet is the immutable archive, DuckDB federates. Data moves one way —
+   Redis → Postgres → Parquet — and nothing rewrites history (Plan §50.3).
+3. **Paper everywhere.** Paper accounts are venues — the default venue for
+   every deploy — with the same rails, journal, and quality gate as live
+   (Plan §54.2). Every connected venue is read-only until the account's
+   attestations say otherwise (Plan §44.2).
+4. **The kill switch is two switches**: *stop new intents* and *flatten
+   everything* — one tap each, effective at the relay within one heartbeat,
+   both survive restarts (Plan §26.1, Appendix H D8).
+5. **Truth labels.** Every number a surface shows carries a provenance label:
+   `declared`, `inferred`, `computed`, `simulated`, or `emulated` — never
+   silently upgraded (Plan §55.6).
+6. **Honest backtests.** The fill model is deliberately conservative (next-bar
+   open + slippage, pessimistic intrabar resolution), the cost model applies
+   before any number exists, walk-forward and Monte Carlo validate, and every
+   run envelope is reproducible byte-for-byte (Plan §52).
+7. **Agent proposes, human disposes.** AI agents read through scoped grants
+   and propose orders into a confirmation queue; they never trade without
+   consent (Plan §59.2).
+
+## Repository layout
+
+| Path | What it is |
+| --- | --- |
+| `backend/` | The Python core: FastAPI app, engines (copy, execution, analytics, alerts, backtest, bots), venue adapters, MT5 bridge controller, data plane, security core |
+| `sidecar/` | The Node sidecar: unmodified LuxAlgo cores (Vela, PineTS) behind interfaces — headless validation and backtests (AGPL glue, see `docs/decisions.md`) |
+| `frontend/` | The terminal: Next.js app — chart trading, ticket, DOM, panels, editor, dashboards |
+| `monitoring/worldmonitor/` | WorldMonitor vendored **unmodified** at the pinned mirror commit (Plan §16.3, Appendix H D52) — the Monitoring surface; never patched, only re-synced |
+| `assistance/` | Reference repositories pulled whole for study and code-picking (LuxAlgo portfolio, venue SDKs, borrowing-guide projects) |
+| `docs/` | Architecture, roadmap, decisions register, runbooks |
+| `scripts/` | `calc_v5.py` and friends — every numeric claim in the plan, computed |
+| `.github/workflows/` | CI: backend tests, golden snapshots, build manifest check |
+
+## Quickstart
+
+**Docker (one command):**
+
+```bash
+docker compose up --build
+# frontend  → http://localhost:3000
+# backend   → http://localhost:8000  (docs at /docs)
+# sidecar   → http://localhost:7777  (localhost-only)
+# worldmonitor (monitor profile) → http://localhost:3080
+```
+
+**No Docker (backend only):**
+
+```bash
+cd backend
+pip install -r requirements.txt
+./run.sh            # uvicorn app.main:app --reload
+```
+
+**Tests:**
+
+```bash
+cd backend && python -m pytest -q
+```
+
+The core runs on SQLAlchemy 2.0 — Postgres in production (compose), SQLite in
+the test harness — and the hot store runs on Redis in production, fakeredis in
+tests. The venue adapters run against recorded fixtures in CI (Plan §45.6),
+so no test ever talks to a real venue.
+
+## Build status
+
+The build follows the Master Plan's eight phases (see `docs/roadmap.md` for
+the gates). Progress is committed phase by phase:
+
+- [x] Phase 0 — copier options gap (symbol/magic/comment filters, lot refiner,
+      delay controls, copier log streaming) — Plan §8
+- [x] Phase 0.5 — data plane + chart: quality gate, rollup to
+      Redis/Postgres/Parquet, Node sidecar with the unmodified LuxAlgo cores,
+      AGPL decision recorded, WorldMonitor vendored — Plan §§12–13, 21, 50
+- [x] Phase 1 — the MLP: order rail, paper venue, adapter skeleton, MT5 fleet
+      and bridge, copy engine v2 (accounts, not just terminals), journal
+      auto-feed, reconciliation, alert path, manual terminal — Plan §§15, 18, 35, 48
+- [x] Phase 2 — depth: honest backtester (walk-forward, Monte Carlo, cost
+      model, golden snapshots), optimizer with fragility radius, bot pool,
+      Match-Trader and TradeLocker adapters, hardening (vault, live ceremony,
+      audit chain, kill switch) — Plan §§14, 25, 44–47, 52, 56
+- [x] Phase 3 — growth: no-code builder, converters, MCP surface, webhooks,
+      community + certificates + marketplace, portfolio/tax, PWA kill switch —
+      Plan §§29, 37, 39–40, 53, 58–60
+- [ ] Continuous — operate, verify, decide (§42)
+
+## License
+
+The Python core and frontend are proprietary to the Emporion Chronos project.
+The Node sidecar's glue code is published under AGPL-3.0 (Plan §11 Option B —
+see `sidecar/LICENSE`), because it serves the AGPL-licensed LuxAlgo cores
+(PineTS, vela-pinets) over a process boundary. `monitoring/worldmonitor` is
+upstream koala73/worldmonitor, AGPL-3.0, served unmodified. See
+`THIRD-PARTY-NOTICES.md` for the complete dependency license inventory
+(Plan §47.4).

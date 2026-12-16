@@ -1,0 +1,31 @@
+Emporion Chronos — Licensing
+============================
+
+This repository is a multi-license tree. Each component carries its own
+license, and the boundaries between them are architectural (process
+boundaries), not just legal ones.
+
+1. The Python core (`backend/`), the terminal (`frontend/`), the docs, and
+   the scripts are proprietary to the Emporion Chronos project. All rights
+   reserved by the project owner.
+
+2. The Node sidecar glue (`sidecar/`) is published under AGPL-3.0 (see
+   `sidecar/LICENSE`) because it serves the AGPL-licensed LuxAlgo cores
+   (PineTS, vela-pinets) over a process boundary — Master Plan §11,
+   Option B (decision B1 in `docs/decisions.md`). Source is offered to all
+   users of the platform as AGPL §13 requires; the Python core stays
+   proprietary behind the process boundary because it communicates over
+   REST, not linking.
+
+3. Vendored trees carry their upstream licenses unmodified:
+   - `monitoring/worldmonitor/` — koala73/worldmonitor, AGPL-3.0, vendored
+     unmodified at the pinned mirror commit 502a3b8 (v2.11.9). The platform
+     serves it as its own process, never patched, only re-synced from the
+     mirror (Appendix H D52).
+   - `assistance/*` — reference repositories vendored for study and
+     code-picking, each under its upstream license (Apache-2.0, MIT, BSD, or
+     AGPL as labeled per directory in THIRD-PARTY-NOTICES.md).
+
+4. Nothing in this repository is investment advice, a brokerage service,
+   or a solicitation. The platform is a tool: the venues hold the money, the
+   user trades, the platform serves (Master Plan §56.10).
