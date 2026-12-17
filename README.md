@@ -53,6 +53,28 @@ These rules come from the Master Plan and this codebase enforces them:
    and propose orders into a confirmation queue; they never trade without
    consent (Plan §59.2).
 
+## The API is its own service
+
+Nothing is hard-wired between the frontend and the backend. The API
+(FastAPI) runs on its own port (`8000`; `docker compose` maps it, the
+compose frontend binds to it via `NEXT_PUBLIC_API_URL`), and the
+terminal's client honors the same variable — unset means same-origin
+through the edge (Caddy, D43). Any other service connects the same way:
+
+| To connect | Use |
+| --- | --- |
+| REST surface (venues, orders, copy, lab, community, notebooks, …) | `http://localhost:8000/api/…` |
+| The machine-readable contract | OpenAPI at `http://localhost:8000/docs` (Swagger UI + downloadable spec) |
+| Streams (account events, fills) | SSE at the `/stream` endpoints — `Accept: text/event-stream` with a bearer token |
+| Agent/LLM consumers | the MCP grants surface (§59) — same rails, explicit grants, default nothing |
+| Webhooks (outbound, signed) | the signed webhook endpoints (§60) |
+| Cross-origin browser clients | set `CORS_ORIGINS` (comma-separated) on the backend to the client's origins |
+| Health probe | `GET /api/health` — status + the hot store ping |
+
+Moving the backend, pointing a second frontend at it, or integrating an
+external service is an environment decision (`NEXT_PUBLIC_API_URL`,
+`CORS_ORIGINS`, ports), never a code change.
+
 ## Repository layout
 
 | Path | What it is |

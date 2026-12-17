@@ -13,6 +13,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import ChartCanvas, { Bar } from "@/components/ChartCanvas";
 import { api, ApiError } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 const TIMEFRAMES = ["M1", "M5", "M15", "H1", "H4", "D1"];
 
 export default function ReplayPage() {
@@ -119,15 +120,11 @@ export default function ReplayPage() {
   }
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
-        <span className="dim">replay — practice against history (§54.1)</span>
-        <span className="spacer" />
-        <a href="/" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>← terminal</a>
-      </div>
+    <AppShell nav="replay" topbar={<>
+        <strong>replay — practice against history (§54.1)</strong>
+        <span className="spacer" /></>}>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 300px", gap: 8, padding: 8, height: "calc(100vh - 44px)" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 300px", gap: 8, padding: 8, height: "calc(100vh - 46px)" }}>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, minHeight: 0 }}>
           <div className="panel" style={{ flex: "0 0 auto", padding: 8, display: "flex", gap: 8, alignItems: "center" }}>
             <select style={{ width: 130 }} value={symbol}
@@ -231,6 +228,6 @@ export default function ReplayPage() {
           </div>
         </div>
       </div>
-    </>
+    </AppShell>
   );
 }

@@ -2,6 +2,7 @@
 
 :root {
   --bg: #0c0e12;
+  --bg-rail: #090b0f;
   --bg-panel: #12151c;
   --bg-panel-2: #171b24;
   --border: #232833;
@@ -66,13 +67,16 @@ input:focus, select:focus { outline: none; border-color: var(--accent); }
 .topbar .brand { font-weight: 700; letter-spacing: 0.04em; color: #fff; }
 .spacer { flex: 1; }
 
+.terminal-workspace {
+  display: flex; flex-direction: column; height: 100%; min-height: 480px;
+}
 .terminal {
   display: grid;
   grid-template-columns: 200px 1fr 340px;
   gap: 8px;
   padding: 8px;
-  height: calc(100vh - 44px);
-  min-height: 480px;
+  flex: 1;
+  min-height: 420px;
 }
 @media (max-width: 1080px) {
   .terminal { grid-template-columns: 170px 1fr 300px; }
@@ -284,3 +288,102 @@ table.grid td { padding: 4px 8px; border-bottom: 1px solid rgba(35, 40, 51, 0.5)
   justify-content: center;
 }
 .steps li.done::before { background: var(--accent); color: #fff; }
+
+/* the app shell (§35.5, after the TradeLocker references): the left rail
+   carries the navigation so the top of every screen belongs to analytics */
+.app-shell { display: flex; height: 100vh; overflow: hidden; }
+
+.sidenav {
+  width: 54px; flex: 0 0 54px; display: flex; flex-direction: column;
+  align-items: center; gap: 2px; padding: 8px 0;
+  background: var(--bg-rail); border-right: 1px solid var(--border);
+}
+.sidenav-logo {
+  color: var(--text); display: flex; align-items: center; justify-content: center;
+  width: 36px; height: 36px; margin-bottom: 10px; border-radius: 8px;
+}
+.sidenav-item {
+  position: relative; display: flex; align-items: center; justify-content: center;
+  width: 38px; height: 38px; border-radius: 8px; color: var(--text-dim);
+}
+.sidenav-item:hover { color: var(--text); background: var(--bg-panel-2); }
+.sidenav-item.active { color: var(--accent); background: var(--bg-panel-2); }
+.sidenav-item.active::before {
+  content: ""; position: absolute; left: -8px; top: 9px; bottom: 9px;
+  width: 2.5px; border-radius: 2px; background: var(--accent);
+}
+.sidenav-spacer { flex: 1; }
+.sidenav-avatar {
+  width: 30px; height: 30px; border-radius: 50%;
+  background: var(--bg-panel-2); border: 1px solid var(--border);
+  color: var(--accent); font-size: 12px; font-weight: 600;
+  display: flex; align-items: center; justify-content: center;
+}
+.sidenav-avatar:hover { border-color: var(--accent); }
+
+.shell-main { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.analytics-bar {
+  display: flex; align-items: center; gap: 10px;
+  min-height: 46px; padding: 0 12px;
+  background: var(--bg-panel); border-bottom: 1px solid var(--border);
+}
+.shell-content { flex: 1; min-height: 0; overflow: auto; }
+.shell-content > * { min-width: 0; }
+
+/* the account stats the references put on the trading screen (§39) */
+.stat-block { display: flex; gap: 18px; align-items: baseline; }
+.stat-block .stat { display: flex; flex-direction: column; gap: 1px; }
+.stat-block .stat .k {
+  font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--text-faint);
+}
+.stat-block .stat .v { font-family: var(--mono); font-size: 13px; }
+.stat-block .stat .v.up { color: var(--up); }
+.stat-block .stat .v.down { color: var(--down); }
+
+/* the drawing rail beside the chart (§35.6 after the references) */
+.drawing-rail {
+  display: flex; flex-direction: column; gap: 2px; padding: 6px 4px;
+  border-right: 1px solid var(--border); background: var(--bg-panel);
+}
+.drawing-rail button {
+  width: 34px; height: 34px; display: flex; align-items: center;
+  justify-content: center; padding: 0; border-radius: 6px;
+  background: transparent; border-color: transparent; color: var(--text-dim);
+}
+.drawing-rail button:hover { color: var(--text); background: var(--bg-panel-2); }
+.drawing-rail button.active { color: var(--accent); background: var(--bg-panel-2); border-color: var(--border); }
+
+/* the floating one-click ticket over the chart (§35.3, the references'
+   compact SELL | lots | BUY form with bid / margin / ask) */
+.chart-area { position: relative; display: flex; flex: 1; min-width: 0; min-height: 0; }
+.chart-area .chart-fill { flex: 1; min-width: 0; min-height: 0; }
+.floating-ticket {
+  position: absolute; left: 10px; bottom: 10px; z-index: 5;
+  display: flex; flex-direction: column; gap: 8px;
+  padding: 10px; border-radius: 10px; width: 320px;
+  background: color-mix(in srgb, var(--bg-panel) 92%, transparent);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.35);
+}
+.floating-ticket .ft-head { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.floating-ticket .ft-prices {
+  display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; align-items: center;
+}
+.floating-ticket .ft-price { display: flex; flex-direction: column; }
+.floating-ticket .ft-price .p { font-family: var(--mono); font-size: 16px; }
+.floating-ticket .ft-price.sell .p { color: var(--down); }
+.floating-ticket .ft-price.buy .p { color: var(--up); }
+.floating-ticket .ft-price .lbl { font-size: 10px; color: var(--text-faint); }
+.floating-ticket .ft-mid { font-size: 10px; color: var(--text-faint); text-align: center; max-width: 90px; }
+.floating-ticket .ft-actions { display: grid; grid-template-columns: 1fr auto 1fr; gap: 8px; }
+.floating-ticket .stepper { display: flex; align-items: center; gap: 4px; }
+.floating-ticket .stepper button { width: 24px; height: 30px; padding: 0; border-radius: 6px; }
+.floating-ticket .stepper .lots { font-family: var(--mono); font-size: 12px; min-width: 64px; text-align: center; }
+button.buy-big { background: var(--up); border-color: var(--up); color: #06251f; font-weight: 700; }
+button.sell-big { background: var(--down); border-color: var(--down); color: #2b0808; font-weight: 700; }
+
+/* the bottom positions strip with tabs + stats (§35.4) */
+.bottom-panel { display: flex; flex-direction: column; min-height: 180px; flex: 0 1 280px; }
+.bottom-panel .panel-body { overflow: auto; }

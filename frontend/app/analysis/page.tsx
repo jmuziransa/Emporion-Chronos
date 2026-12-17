@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 type Tab = "screener" | "overview" | "correlation" | "profile" | "dom";
 
 export default function AnalysisPage() {
@@ -58,18 +59,15 @@ export default function AnalysisPage() {
   };
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
+    <AppShell nav="analysis" topbar={<>
+        <strong>analysis</strong>
         <div className="tabs">
           {(["screener", "overview", "correlation", "profile", "dom"] as const).map((t) => (
             <button key={t} className={tab === t ? "active" : ""}
                     onClick={() => setTab(t)}>{t}</button>
           ))}
         </div>
-        <span className="spacer" />
-        <a href="/" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>← terminal</a>
-      </div>
+        <span className="spacer" /></>}>
 
       <div style={{ padding: 12, maxWidth: 980, margin: "0 auto" }}>
         {error && <div className="verdict rejected" style={{ marginBottom: 10 }}>{error}</div>}
@@ -257,6 +255,6 @@ export default function AnalysisPage() {
           </div>
         )}
       </div>
-    </>
+    </AppShell>
   );
 }

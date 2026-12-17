@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 type Tab = "competitions" | "challenges";
 
 export default function CompetitionsPage() {
@@ -111,18 +112,15 @@ export default function CompetitionsPage() {
   }
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
+    <AppShell nav="competitions" topbar={<>
+        <strong>practice</strong>
         <div className="tabs">
           <button className={tab === "competitions" ? "active" : ""}
                   onClick={() => setTab("competitions")}>competitions</button>
           <button className={tab === "challenges" ? "active" : ""}
                   onClick={() => setTab("challenges")}>prop-firm sim</button>
         </div>
-        <span className="spacer" />
-        <a href="/" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>← terminal</a>
-      </div>
+        <span className="spacer" /></>}>
 
       <div style={{ padding: 12, maxWidth: 900, margin: "0 auto" }}>
         {notice && <div className="verdict filled" style={{ marginBottom: 10 }}>{notice}</div>}
@@ -249,6 +247,6 @@ export default function CompetitionsPage() {
           </>
         )}
       </div>
-    </>
+    </AppShell>
   );
 }

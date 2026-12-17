@@ -8,6 +8,18 @@
 
 const TOKEN_KEY = "emporion.token";
 
+/**
+ * The API base (§29, D43): same-origin through the edge by default; set
+ * NEXT_PUBLIC_API_URL (e.g. http://localhost:8000) to bind the terminal
+ * to the API's own port directly — the API is its own service, and any
+ * other consumer can do the same through the documented OpenAPI surface.
+ */
+const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/$/, "");
+
+function url(path: string): string {
+  return path.startsWith("http") ? path : API_BASE + path;
+}
+
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
   return window.localStorage.getItem(TOKEN_KEY);
@@ -47,7 +59,7 @@ async function request(method: string, path: string, body?: unknown): Promise<an
   if (token) headers["Authorization"] = `Bearer ${token}`;
   if (body !== undefined) headers["Content-Type"] = "application/json";
 
-  const resp = await fetch(path, {
+  const resp = await fetch(url(path), {
     method,
     headers,
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -80,7 +92,7 @@ export function stream(
   const token = getToken();
   (async () => {
     try {
-      const resp = await fetch(path, {
+      const resp = await fetch(url(path), {
         headers: {
           Accept: "text/event-stream",
           ...(token ? { Authorization: `Bearer ${token}` } : {}),

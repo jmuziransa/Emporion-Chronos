@@ -75,6 +75,7 @@ export default function Watchlist({
     <div>
       {watch.map((sym) => {
         const q = quotes[sym];
+        const spread = q && q.bid != null && q.ask != null ? q.ask - q.bid : null;
         return (
           <div key={sym}
                className={`watch-item ${sym === selected ? "selected" : ""}`}
@@ -84,11 +85,11 @@ export default function Watchlist({
             {q?.stale ? (
               <span className="stale">—</span>
             ) : (
-              <>
-                <span className={`chg ${((q?.mid ?? 0) - (q?.ask ?? 0)) >= 0 ? "up" : "down"}`}>
-                  {(q.mid ?? 0).toFixed(5)}
-                </span>
-              </>
+              <span className="mono" style={{ fontSize: 11, display: "flex", gap: 6 }}>
+                <span className="down">{q.bid != null ? q.bid.toFixed(5) : "—"}</span>
+                <span className="up">{q.ask != null ? q.ask.toFixed(5) : "—"}</span>
+                <span className="faint">{spread != null ? spread.toFixed(5) : "—"}</span>
+              </span>
             )}
             <span className="faint" style={{ cursor: "pointer", padding: "0 2px" }}
                   onClick={(e) => { e.stopPropagation(); remove(sym); }}>×</span>
@@ -96,6 +97,9 @@ export default function Watchlist({
         );
       })}
       {!watch.length && <div className="empty">the watchlist is empty</div>}
+      <div className="faint" style={{ marginTop: 6, fontSize: 10 }}>
+        bid / ask / spread — live from the rings; a symbol with no tick says stale
+      </div>
       <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
         <input placeholder="add symbol…" value={adding}
                onChange={(e) => setAdding(e.target.value)}

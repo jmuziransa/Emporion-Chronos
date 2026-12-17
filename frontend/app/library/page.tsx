@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 type Tab = "scripts" | "assistant" | "notebooks";
 
 export default function LibraryPage() {
@@ -142,18 +143,15 @@ export default function LibraryPage() {
   }
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
+    <AppShell nav="library" topbar={<>
+        <strong>library</strong>
         <div className="tabs">
           {(["scripts", "assistant", "notebooks"] as const).map((t) => (
             <button key={t} className={tab === t ? "active" : ""}
                     onClick={() => setTab(t)}>{t}</button>
           ))}
         </div>
-        <span className="spacer" />
-        <a href="/lab" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>lab →</a>
-      </div>
+        <span className="spacer" /></>}>
 
       <div style={{ padding: 12, maxWidth: 960, margin: "0 auto" }}>
         {error && <div className="verdict rejected" style={{ marginBottom: 10 }}>{error}</div>}
@@ -364,6 +362,6 @@ export default function LibraryPage() {
           </div>
         )}
       </div>
-    </>
+    </AppShell>
   );
 }

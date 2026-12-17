@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 import KillSwitchWidget from "@/components/KillSwitchWidget";
 import { api } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 export default function KillPage() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [accountId, setAccountId] = useState<number | null>(null);
@@ -29,14 +30,10 @@ export default function KillPage() {
   const account = accounts.find((a) => a.id === accountId);
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
-        <span className="dim">kill switch</span>
-        <span className="spacer" />
-        <a href="/" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>← terminal</a>
-      </div>
-      <div className="center-screen">
+    <AppShell nav="kill" topbar={<>
+        <strong>kill switch</strong>
+        <span className="spacer" /></>}>
+      <div className="center-screen" style={{ minHeight: "calc(100vh - 46px)" }}>
         <div className="card" style={{ width: "min(480px, 94vw)" }}>
           <h1>Both switches, one tap</h1>
           <div className="sub">
@@ -64,6 +61,6 @@ export default function KillPage() {
           )}
         </div>
       </div>
-    </>
+    </AppShell>
   );
 }

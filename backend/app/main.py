@@ -91,9 +91,18 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
 
-    # dev only: the terminal runs same-origin in production (D43's Caddy proxy)
+    # The API is its own service: any consumer may bind to it (the OpenAPI
+    # surface at /docs is the bridge). Origins are an environment decision
+    # (CORS_ORIGINS, comma-separated) — same-origin in production rides
+    # D43's Caddy edge, so the default only opens the local dev ports.
+    import os
+
+    origins = [o.strip() for o in
+               os.environ.get("CORS_ORIGINS",
+                              "http://localhost:3000,http://127.0.0.1:3000").split(",")
+               if o.strip()]
     app.add_middleware(
-        CORSMiddleware, allow_origins=["http://localhost:3000"],
+        CORSMiddleware, allow_origins=origins,
         allow_methods=["*"], allow_headers=["*"],
     )
 

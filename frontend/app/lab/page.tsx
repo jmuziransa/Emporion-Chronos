@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 const TIMEFRAMES = ["M1", "M5", "M15", "H1", "H4", "D1"];
 
 type Tab = "builder" | "backtest" | "optimizer" | "walkforward";
@@ -29,6 +30,11 @@ export default function LabPage() {
 
   const [pine, setPine] = useState<string | null>(null);
   const [backtest, setBacktest] = useState<any>(null);
+  // §53's studio view: every run lands in the backtests list (the
+  // references' Version | ROI | Max DD | Inst. | Actions table) — the
+  // selected run's detail renders below it
+  const [runs, setRuns] = useState<any[]>([]);
+  const [selectedRun, setSelectedRun] = useState<any>(null);
   const [optimized, setOptimized] = useState<any>(null);
   const [wf, setWf] = useState<any>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -63,13 +69,9 @@ export default function LabPage() {
                             exit: { when: [{ ...spec }] }, risk: { qty: spec.qty } });
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
-        <span className="dim">strategy lab</span>
-        <span className="spacer" />
-        <a href="/" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>← terminal</a>
-      </div>
+    <AppShell nav="lab" topbar={<>
+        <strong>strategy lab</strong>
+        <span className="spacer" /></>}>
 
       <div style={{ padding: 12, maxWidth: 980, margin: "0 auto" }}>
         {/* the run bar */}
@@ -106,8 +108,13 @@ export default function LabPage() {
 
             <button className="primary" disabled={busy !== null}
                     onClick={() => run("backtest", async () => {
-                      setBacktest(await api.post("/api/strategies/backtest",
-                        { symbol, timeframe, spec, limit: 400 }));
+                      const result = await api.post("/api/strategies/backtest",
+                        { symbol, timeframe, spec, limit: 400 });
+                      setBacktest(result);
+                      const entry = { ...result, instrument: symbol, run_no: runs.length + 1,
+                                      at: new Date().toISOString() };
+                      setRuns((all) => [entry, ...all]);
+                      setSelectedRun(entry);
                       setTab("backtest");
                     })}>
               {busy === "backtest" ? "running…" : "Backtest"}
@@ -185,12 +192,40 @@ export default function LabPage() {
             {tab === "backtest" && !backtest && (
               <div className="empty">run a backtest — no lookahead, every cost paid (§52)</div>
             )}
-            {tab === "backtest" && backtest && (
+            {tab === "backtest" && runs.length > 0 && (
+              <div style={{ marginBottom: 12 }}>
+                <div className="dim" style={{ marginBottom: 6 }}>Backtests</div>
+                <table className="grid">
+                  <thead>
+                    <tr><th>Run</th><th>ROI %</th><th>Max DD %</th><th>Inst.</th><th>Actions</th></tr>
+                  </thead>
+                  <tbody>
+                    {runs.map((r: any) => (
+                      <tr key={r.run_no}
+                          style={{ cursor: "pointer" }}
+                          className={selectedRun?.run_no === r.run_no ? "selected" : ""}
+                          onClick={() => setSelectedRun(r)}>
+                        <td className="mono">#{r.run_no}</td>
+                        <td className={r.stats.total_return_pct >= 0 ? "up" : "down"}>
+                          {r.stats.total_return_pct}
+                        </td>
+                        <td className="faint">{r.stats.max_drawdown_pct}</td>
+                        <td>{r.instrument}</td>
+                        <td className="faint" style={{ fontSize: 11 }}>
+                          {r.stats.trades} trades · {r.at.slice(11, 19)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {tab === "backtest" && (selectedRun ?? backtest) && (
               <div>
                 <div style={{ display: "flex", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
-                  <span className="badge lbl-simulated">{backtest.truth_label}</span>
-                  <span className="badge">{backtest.bars} bars · {backtest.source}</span>
-                  <span className="badge mono">{backtest.content_hash.slice(0, 16)}…</span>
+                  <span className="badge lbl-simulated">{(selectedRun ?? backtest).truth_label}</span>
+                  <span className="badge">{(selectedRun ?? backtest).bars} bars · {(selectedRun ?? backtest).source}</span>
+                  <span className="badge mono">{(selectedRun ?? backtest).content_hash.slice(0, 16)}…</span>
                 </div>
                 <table className="grid">
                   <tbody>
@@ -198,14 +233,14 @@ export default function LabPage() {
                       "profit_factor", "costs_paid", "final_equity"].map((k) => (
                       <tr key={k}>
                         <td className="faint">{k.replace(/_/g, " ")}</td>
-                        <td>{String(backtest.stats[k])}</td>
+                        <td>{String((selectedRun ?? backtest).stats[k])}</td>
                       </tr>
-                    ))}
+                      ))}
                   </tbody>
                 </table>
                 <p className="dim" style={{ marginTop: 12 }}>Equity curve:</p>
-                <EquitySparkline curve={backtest.equity_curve} />
-                {backtest.trades?.length > 0 && (
+                <EquitySparkline curve={(selectedRun ?? backtest).equity_curve} />
+                {(selectedRun ?? backtest).trades?.length > 0 && (
                   <>
                     <p className="dim" style={{ marginTop: 12 }}>
                       First trades (MAE/MFE recorded per trade, §52):
@@ -213,7 +248,7 @@ export default function LabPage() {
                     <table className="grid">
                       <thead><tr><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&L</th><th>MAE</th><th>MFE</th></tr></thead>
                       <tbody>
-                        {backtest.trades.slice(0, 8).map((t: any, i: number) => (
+                        {(selectedRun ?? backtest).trades.slice(0, 8).map((t: any, i: number) => (
                           <tr key={i}>
                             <td className={t.side === "buy" ? "up" : "down"}>{t.side}</td>
                             <td>{t.qty.toFixed(2)}</td>
@@ -304,7 +339,7 @@ export default function LabPage() {
           </div>
         </div>
       </div>
-    </>
+    </AppShell>
   );
 }
 

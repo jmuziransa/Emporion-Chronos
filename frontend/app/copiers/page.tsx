@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 export default function CopiersPage() {
   const [groups, setGroups] = useState<any[]>([]);
   const [states, setStates] = useState<Record<number, any>>({});
@@ -61,13 +62,9 @@ export default function CopiersPage() {
   }
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
-        <span className="dim">copiers</span>
-        <span className="spacer" />
-        <a href="/" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>← terminal</a>
-      </div>
+    <AppShell nav="copiers" topbar={<>
+        <strong>copiers</strong>
+        <span className="spacer" /></>}>
 
       <div style={{ padding: 12, maxWidth: 900, margin: "0 auto" }}>
         {!groups.length && (
@@ -136,6 +133,6 @@ export default function CopiersPage() {
           );
         })}
       </div>
-    </>
+    </AppShell>
   );
 }

@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 
+import AppShell from "@/components/AppShell";
 type Tab = "leaderboard" | "feed" | "chat" | "discovery";
 
 export default function CommunityPage() {
@@ -87,18 +88,15 @@ export default function CommunityPage() {
     b === "low" ? "var(--up)" : b === "moderate" ? "#b39ddb" : "var(--down)";
 
   return (
-    <>
-      <div className="topbar">
-        <span className="brand">EMPORION<span style={{ color: "var(--accent)" }}>·</span>CHRONOS</span>
+    <AppShell nav="community" topbar={<>
+        <strong>community</strong>
         <div className="tabs">
           {(["leaderboard", "feed", "chat", "discovery"] as const).map((t) => (
             <button key={t} className={tab === t ? "active" : ""}
                     onClick={() => setTab(t)}>{t}</button>
           ))}
         </div>
-        <span className="spacer" />
-        <a href="/" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>← terminal</a>
-      </div>
+        <span className="spacer" /></>}>
 
       <div style={{ padding: 12, maxWidth: 960, margin: "0 auto" }} ref={feedRef}>
         {error && <div className="verdict rejected" style={{ marginBottom: 10 }}>{error}</div>}
@@ -276,6 +274,6 @@ export default function CommunityPage() {
           </div>
         )}
       </div>
-    </>
+    </AppShell>
   );
 }
