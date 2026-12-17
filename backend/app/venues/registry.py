@@ -7,8 +7,10 @@ from __future__ import annotations
 from typing import Any
 
 from .base import VenueAdapter
+from .matchtrader import MatchTraderAdapter
 from .mt5 import MT5Adapter
 from .paper import PaperAdapter
+from .tradelocker import TradeLockerAdapter
 
 _ADAPTERS: dict[str, type[VenueAdapter]] = {}
 
@@ -20,6 +22,8 @@ def register(adapter_cls: type[VenueAdapter]) -> type[VenueAdapter]:
 
 register(PaperAdapter)
 register(MT5Adapter)
+register(MatchTraderAdapter)     # D31: adapter + fixture suite; the HTTP
+register(TradeLockerAdapter)    # transport wires at the venue station
 
 
 class AdapterRegistry:

@@ -11,6 +11,8 @@ import tempfile
 
 os.environ.setdefault("EMPORION_SECRET_KEY", "test-secret-must-be-32-bytes-long-xx")
 os.environ.setdefault("EMPORION_REDIS_URL", "")
+os.environ.setdefault("EMPORION_VAULT_KEY",
+                             "uZEvJHGWbM6VnPB6Z2RscT9_LjKVC5mMCJbEpFq3sW4=")
 
 _TMP_DB = tempfile.mkdtemp(prefix="emporion-test-")
 os.environ["EMPORION_DATABASE_URL"] = f"sqlite:///{_TMP_DB}/test.db"
@@ -25,7 +27,7 @@ def _reset_bus():
     cache (whose simulated paper positions are per-account state), and the
     forming-bar/ring state (which would otherwise leak bars between tests)
     isolated."""
-    from app.core import events, hotstore
+    from app.core import events, hotstore, vault as vault_mod
     from app.bridge import hub as bridge_hub
     from app.engines.alerts import engine as alerts_engine
     from app import runtime
@@ -40,6 +42,7 @@ def _reset_bus():
     hotstore._REDIS = None
     hotstore._HOT = hotstore.HotStore()
     bridge_hub.reset_bridge_hub()
+    vault_mod.reset_vault()
     runtime._RUNTIME = runtime.Runtime()
     yield
 

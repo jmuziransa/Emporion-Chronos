@@ -12,8 +12,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import (alerts_router, auth_router, copier_logs_router, copiers_router,
-                  fleet_router, market_router, monitor_router, trading_router)
+from .api import (alerts_router, auth_router, bots_router, copier_logs_router,
+                  copiers_router, fleet_router, hardening_router, market_router,
+                  monitor_router, trading_router)
 from .core.config import get_settings
 from .core.db import init_db
 from .core.events import get_bus
@@ -57,9 +58,19 @@ async def lifespan(app: FastAPI):
     if getattr(settings, "copy_engine_enabled", True):
         copy_loop.start()
     app.state.copy_loop = copy_loop
+
+    # §14: the bot pool — the normal lane and the HFT lane
+    from .engines.bots import BotPool, BotPoolLoop
+
+    pool_loop = BotPoolLoop(BotPool(get_runtime()), SessionLocal,
+                            normal_s=getattr(settings, "bot_pool_interval_s", 5.0))
+    if getattr(settings, "bot_pool_enabled", True):
+        pool_loop.start()
+    app.state.bot_pool_loop = pool_loop
     yield
     loop.stop()
     copy_loop.stop()
+    pool_loop.stop()
 
 
 def create_app() -> FastAPI:
@@ -80,6 +91,8 @@ def create_app() -> FastAPI:
     app.include_router(trading_router)
     app.include_router(fleet_router)
     app.include_router(market_router)
+    app.include_router(bots_router)
+    app.include_router(hardening_router)
 
     @app.get("/api/health")
     def health() -> dict:
