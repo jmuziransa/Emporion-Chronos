@@ -26,6 +26,7 @@ def _reset_bus():
     forming-bar/ring state (which would otherwise leak bars between tests)
     isolated."""
     from app.core import events, hotstore
+    from app.bridge import hub as bridge_hub
     from app.engines.alerts import engine as alerts_engine
     from app import runtime
 
@@ -34,9 +35,11 @@ def _reset_bus():
     # the hot store resets first (dropping the cached client — HotStore()
     # alone would wrap the same fakeredis and leak rings across tests);
     # the runtime captures get_hotstore() at construction, so it must be
-    # rebuilt after the store it will hold
+    # rebuilt after the store it will hold; the bridge hub holds terminal
+    # sockets, which never survive a test boundary
     hotstore._REDIS = None
     hotstore._HOT = hotstore.HotStore()
+    bridge_hub.reset_bridge_hub()
     runtime._RUNTIME = runtime.Runtime()
     yield
 

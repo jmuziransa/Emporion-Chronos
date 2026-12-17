@@ -248,8 +248,14 @@ def place_order(account_id: int, body: OrderRequest,
     result = _relay_for(db).submit(intent)
 
     if not result.ok:
-        rejection = result.rail_rejection
-        raise _reject(422, rejection.rail, rejection.reason, rejection.remedy)
+        if result.rail_rejection is not None:
+            raise _reject(422, result.rail_rejection.rail,
+                          result.rail_rejection.reason, result.rail_rejection.remedy)
+        # a venue-side rejection (§45.15 taxonomy): the reason is the
+        # adapter's normalized word, carried with the same catalog shape
+        order = db.get(Order, result.order_id)
+        raise _reject(422, "venue", order.reject_reason if order else "venue rejected",
+                      "the venue rejected the order; the audit chain has the venue's own word")
     order = db.get(Order, result.order_id)
     return {
         "order_id": order.id, "client_order_id": order.client_order_id,

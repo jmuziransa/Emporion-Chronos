@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import threading
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .core.hotstore import HotStore, get_hotstore
@@ -34,8 +35,24 @@ class Runtime:
             if account.id not in self._adapters:
                 venue = db.get(Venue, account.venue_id)
                 slug = venue.slug if venue else "paper"
-                kwargs = {"hot": self.hot} if slug == "paper" else {}
-                adapter = self.registry.create(slug, **kwargs)
+                if slug == "paper":
+                    adapter = self.registry.create(slug, hot=self.hot)
+                elif slug == "mt5":
+                    # §46: an MT5 terminal IS an account — the adapter is the
+                    # bridge command path to that terminal's EA
+                    from .bridge.hub import get_bridge_hub
+                    from .models.fleet import Terminal
+
+                    terminal = db.scalars(
+                        select(Terminal).where(Terminal.account_id == account.id)).first()
+                    if terminal is None:
+                        raise KeyError(
+                            f"account {account.id} has no linked MT5 terminal (§15: link "
+                            "a terminal to trade this account)")
+                    adapter = self.registry.create(slug, hub=get_bridge_hub(),
+                                                   terminal_id=terminal.id)
+                else:
+                    adapter = self.registry.create(slug)
                 adapter.connect({})
                 self._adapters[account.id] = adapter
             return self._adapters[account.id]

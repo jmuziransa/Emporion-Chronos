@@ -13,7 +13,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from .api import (alerts_router, auth_router, copier_logs_router, copiers_router,
-                  monitor_router, trading_router)
+                  fleet_router, monitor_router, trading_router)
 from .core.config import get_settings
 from .core.db import init_db
 from .core.events import get_bus
@@ -27,6 +27,12 @@ async def lifespan(app: FastAPI):
 
     get_bus().bind_loop(asyncio.get_running_loop())
     init_db()  # dev/tests; production runs migrations
+
+    # D16's bridge: the hub needs the loop to send commands from the relay's
+    # sync threads onto the terminal sockets
+    from .bridge.hub import get_bridge_hub
+
+    get_bridge_hub().bind_loop(asyncio.get_running_loop())
 
     # §24.2's heartbeat: the reconciliation cycle, 60 s by default. Fail-soft
     # daemon — a cycle that raises is logged and the next heartbeat retries.
@@ -72,6 +78,7 @@ def create_app() -> FastAPI:
     app.include_router(alerts_router)
     app.include_router(monitor_router)
     app.include_router(trading_router)
+    app.include_router(fleet_router)
 
     @app.get("/api/health")
     def health() -> dict:
