@@ -14,7 +14,8 @@ from .market import router as market_router
 from .bots import router as bots_router
 from .hardening import router as hardening_router
 from .community import router as community_router
+from .strategies import router as strategies_router
 
 __all__ = ["auth_router", "copiers_router", "copier_logs_router", "alerts_router",
            "monitor_router", "trading_router", "fleet_router", "market_router",
-           "bots_router", "hardening_router", "community_router"]
+           "bots_router", "hardening_router", "community_router", "strategies_router"]

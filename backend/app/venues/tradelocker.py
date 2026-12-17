@@ -11,6 +11,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from .base import Capability, Codec, FixtureTransport, VenueAdapter
+from .transports import TransportError
 
 
 class TradeLockerCodec(Codec):
@@ -94,16 +95,31 @@ class TradeLockerAdapter(VenueAdapter):
     def instruments(self) -> list[dict[str, Any]]:
         return []  # station 3 syncs on first live connect
 
+    def _call(self, method: str, payload: dict) -> dict:
+        """One round trip; a transport failure becomes a rejection with
+        the §45.15 word — never an exception past the adapter."""
+        try:
+            return self.transport.call(method, payload)
+        except TransportError as exc:
+            return {"__transport_error__": str(exc), "__normalized__": exc.normalized}
+
     def place_order(self, intent: Mapping[str, Any]) -> dict[str, Any]:
         if self.transport is None:
             return {"ok": False, "error": "no transport", "normalized": "unknown"}
-        return self.codec.decode_ack(
-            self.transport.call("POST /trade/orders", self.codec.encode_order(intent)))
+        response = self._call("POST /trade/orders", self.codec.encode_order(intent))
+        if "__transport_error__" in response:
+            return {"ok": False, "error": response["__transport_error__"],
+                    "normalized": response["__normalized__"]}
+        return self.codec.decode_ack(response)
 
     def cancel_order(self, venue_order_id: str) -> dict[str, Any]:
         if self.transport is None:
             return {"ok": False, "error": "no transport", "normalized": "unknown"}
-        response = self.transport.call(f"DELETE /trade/orders/{venue_order_id}", {})
+        response = self._call(f"DELETE /trade/orders/{venue_order_id}", {})
+        if "__transport_error__" in response:
+            return {"ok": False, "status": "rejected",
+                    "error": response["__transport_error__"],
+                    "normalized": response["__normalized__"]}
         ok = bool(response.get("success", False))
         return {"ok": ok, "status": "cancelled" if ok else "rejected",
                 "error": None if ok else response.get("message"),
@@ -114,8 +130,10 @@ class TradeLockerAdapter(VenueAdapter):
                 "normalized": "venue-rule"}
 
     def positions(self) -> list[dict[str, Any]]:
-        return self._normalize(self.transport.call("GET /trade/positions", {})
-                               if self.transport else {})
+        if self.transport is None:
+            return []
+        response = self._call("GET /trade/positions", {})
+        return self._normalize(response if "__transport_error__" not in response else {})
 
     def history(self, since_ms: int) -> list[dict[str, Any]]:  # pragma: no cover
         return []
@@ -123,9 +141,11 @@ class TradeLockerAdapter(VenueAdapter):
     def venue_truth(self) -> dict[str, Any]:
         if self.transport is None:
             return {"positions": [], "orders": [], "truth_label": "inferred"}
-        return {"positions": self._normalize(
-            self.transport.call("GET /trade/positions", {})),
-            "orders": [], "truth_label": "declared"}
+        response = self._call("GET /trade/positions", {})
+        if "__transport_error__" in response:
+            response = {}
+        return {"positions": self._normalize(response),
+                "orders": [], "truth_label": "declared"}
 
     @staticmethod
     def _normalize(response: Mapping[str, Any]) -> list[dict[str, Any]]:

@@ -103,6 +103,9 @@ export default function TerminalPage() {
 
         <span className="spacer" />
         <LayoutManager layout={layout} onUpdate={(patch: Partial<TerminalLayout>) => updateLayout(patch)} />
+        <a href="/lab" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>
+          lab →
+        </a>
         <a href="/copiers" style={{ color: "var(--text-dim)", textDecoration: "none", fontSize: 12 }}>
           copiers →
         </a>

@@ -131,3 +131,59 @@ def parse_spec(source: str) -> dict[str, Any]:
 def spec_from_any(source: str) -> dict[str, Any]:
     """The converter: one function, every artifact, same spec back."""
     return parse_spec(source)
+
+
+# -- the runtime side: spec -> target-position strategy, bars -> SimBar -----
+# The same spec that compiles to Pine/MQL5 and runs on the bot pool runs
+# through the backtester — one strategy, every surface, no drift.
+
+from typing import Callable, Sequence  # noqa: E402
+
+from .backtest import SimBar  # noqa: E402
+
+
+def spec_to_strategy(spec: dict[str, Any]) -> Callable[[Sequence[SimBar]], float]:
+    """The block spec as a target-position function (§46's shape — the
+    backtester and the bot pool both converge to it)."""
+    kind = str(spec.get("kind", ""))
+    if kind == "sma_cross":
+        fast, slow = int(spec.get("fast", 3)), int(spec.get("slow", 8))
+        qty = float(spec.get("qty", 0.1))
+    elif kind == "price_above":
+        length = int(spec.get("length", 200))
+        qty = float(spec.get("qty", 0.1))
+
+        def price_above(bars: Sequence[SimBar]) -> float:
+            if len(bars) < max(2, length):
+                return 0.0
+            avg = sum(b.close for b in bars[-length:]) / length
+            return qty if bars[-1].close > avg else 0.0
+        return price_above
+    else:
+        raise ValueError(f"unknown strategy kind {kind!r} (§36.3: the catalog is closed)")
+
+    def sma_cross(bars: Sequence[SimBar]) -> float:
+        if len(bars) < slow:
+            return 0.0
+        fast_avg = sum(b.close for b in bars[-fast:]) / fast
+        slow_avg = sum(b.close for b in bars[-slow:]) / slow
+        return qty if fast_avg > slow_avg else 0.0
+    return sma_cross
+
+
+def bars_from_hot(hot: Any, symbol: str, timeframe: str, count: int = 400) -> list[SimBar]:
+    """The hot store's closed bars as SimBars — the backtester's data
+    source (the operational path, §50.2; the record's Bar table is the
+    market API's fallback for depth)."""
+    from datetime import datetime as _dt
+
+    out: list[SimBar] = []
+    for r in hot.last_bars(symbol, timeframe, count):
+        try:
+            ts = int(_dt.fromisoformat(r["bar_ts"]).timestamp() * 1000)
+        except Exception:            # pragma: no cover - defensive
+            ts = 0
+        out.append(SimBar(time=ts, open=float(r["open"]), high=float(r["high"]),
+                          low=float(r["low"]), close=float(r["close"]),
+                          volume=float(r.get("volume", 0.0))))
+    return out

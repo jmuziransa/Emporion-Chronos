@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api import (alerts_router, auth_router, bots_router, community_router,
                   copier_logs_router, copiers_router, fleet_router, hardening_router,
-                  market_router, monitor_router, trading_router)
+                  market_router, monitor_router, strategies_router, trading_router)
 from .core.config import get_settings
 from .core.db import init_db
 from .core.events import get_bus
@@ -41,6 +41,18 @@ async def lifespan(app: FastAPI):
     from .core.db import SessionLocal
     from .engines.reconciliation import ReconciliationEngine, ReconciliationLoop
     from .runtime import get_runtime
+
+    # §21: in production the bus also bridges onto Redis pub/sub (the same
+    # API, so nothing downstream notices). With fakeredis (dev/tests) the
+    # bridge is pointless load — it wires only for a real Redis URL.
+    if settings.redis_url:
+        try:
+            import redis as _redis
+
+            get_bus().bridge_to_redis(
+                _redis.Redis.from_url(settings.redis_url, decode_responses=True))
+        except Exception:  # pragma: no cover - Redis down: local delivery holds
+            pass
 
     loop = ReconciliationLoop(ReconciliationEngine(get_runtime()), SessionLocal,
                               interval_s=getattr(settings, "reconciliation_interval_s", 60.0))
@@ -94,6 +106,7 @@ def create_app() -> FastAPI:
     app.include_router(bots_router)
     app.include_router(hardening_router)
     app.include_router(community_router)
+    app.include_router(strategies_router)
 
     @app.get("/api/health")
     def health() -> dict:

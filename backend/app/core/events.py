@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import json
 from collections import defaultdict
 from collections.abc import AsyncIterator, Callable
 from typing import Any
@@ -33,11 +34,33 @@ class EventBus:
         self._recent: dict[Topic, list[Payload]] = defaultdict(list)
         self._keepalive: dict[Topic, int] = defaultdict(lambda: 0)
         self._loop: asyncio.AbstractEventLoop | None = None
+        self._redis: Any = None            # §21's bridge, set by bridge_to_redis
+        self._redis_channel = "emporion:events"
 
     # -- wiring ----------------------------------------------------------
 
     def bind_loop(self, loop: asyncio.AbstractEventLoop) -> None:
         self._loop = loop
+
+    def bridge_to_redis(self, redis_client: Any, channel: str = "emporion:events") -> None:
+        """§21's boundary discipline: in production the bus ALSO publishes
+        onto Redis pub/sub so other processes (a second core, sidecars,
+        monitoring) see the same events without touching the internals.
+        The Redis side is best-effort — a Redis outage degrades to local
+        delivery only, it never kills it (§24.1: fail the leg, not the
+        platform)."""
+        self._redis = redis_client
+        self._redis_channel = channel
+
+    def _redis_publish(self, topic: Topic, payload: Payload) -> None:
+        if self._redis is None:
+            return
+        try:
+            self._redis.publish(self._redis_channel,
+                                json.dumps({"topic": topic, "payload": payload},
+                                           separators=(",", ":")))
+        except Exception:
+            pass    # the local delivery below is the source of truth here
 
     # -- publishing ------------------------------------------------------
 
@@ -46,6 +69,7 @@ class EventBus:
         keep = self._keepalive[topic]
         if keep:
             self._recent[topic] = self._recent[topic][-keep:]
+        self._redis_publish(topic, payload)
         for q in tuple(self._subs[topic]):
             if self._loop and self._loop is not _running_loop():
                 self._loop.call_soon_threadsafe(q.put_nowait, payload)
@@ -63,6 +87,7 @@ class EventBus:
         keep = self._keepalive[topic]
         if keep:
             self._recent[topic] = self._recent[topic][-keep:]
+        self._redis_publish(topic, payload)
         try:
             current: asyncio.AbstractEventLoop | None = asyncio.get_running_loop()
         except RuntimeError:

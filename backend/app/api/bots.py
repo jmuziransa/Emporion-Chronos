@@ -63,7 +63,7 @@ def create_bot(body: BotCreate, user: User = Depends(get_current_user),
     if not account.bots_allowed or not account.api_enabled:
         raise HTTPException(422, "the account needs the bots and API attestations "
                                  "before a strategy runs on it (§44.2)")
-    if body.spec.get("kind") not in ("sma_cross",):
+    if body.spec.get("kind") not in ("sma_cross", "price_above"):
         raise HTTPException(422, f"unknown strategy kind {body.spec.get('kind')!r}")
     bot = BotDeployment(account_id=account.id, name=body.name, symbol=body.symbol,
                         timeframe=body.timeframe, spec=body.spec,

@@ -20,7 +20,7 @@ from ..engines.relay.relay import build_intent
 from ..models.bots import BotDeployment
 from ..models.trading import Account, Position
 from ..runtime import Runtime
-from .backtest import SimBar
+from .strategy_builder import bars_from_hot, spec_to_strategy
 
 logger = logging.getLogger(__name__)
 
@@ -61,9 +61,10 @@ class BotPool:
         if not account.bots_allowed:                    # §44.2: the pool's ticket
             return "skipped:bots-not-attested"
 
-        bars = self._bars(bot.symbol, bot.timeframe)
-        target = _target_for(bot.spec or {}, bars)
-        if target is None:
+        bars = bars_from_hot(self.hot, bot.symbol, bot.timeframe)
+        try:
+            target = spec_to_strategy(bot.spec or {})(bars)
+        except ValueError:
             return "skipped:strategy-unknown"
 
         bot.last_target = target
@@ -107,31 +108,6 @@ class BotPool:
                                low=float(r["low"]), close=float(r["close"]),
                                volume=float(r.get("volume", 0.0))))
         return bars
-
-
-# -- the strategy registry: spec -> target-position callable ------------------
-# §36.3's block spec kinds. Each entry: fn(bars, spec) -> target lots.
-
-def _sma_cross(bars: list[SimBar], spec: dict) -> float:
-    fast, slow = int(spec.get("fast", 3)), int(spec.get("slow", 8))
-    qty = float(spec.get("qty", 0.1))
-    if len(bars) < slow:
-        return 0.0
-    fast_avg = sum(b.close for b in bars[-fast:]) / fast
-    slow_avg = sum(b.close for b in bars[-slow:]) / slow
-    return qty if fast_avg > slow_avg else 0.0
-
-
-STRATEGIES = {
-    "sma_cross": _sma_cross,
-}
-
-
-def _target_for(spec: dict, bars: list[SimBar]) -> float | None:
-    fn = STRATEGIES.get(str(spec.get("kind", "")))
-    if fn is None or not bars:
-        return None
-    return fn(bars, spec)
 
 
 # -- the pool loop -------------------------------------------------------------

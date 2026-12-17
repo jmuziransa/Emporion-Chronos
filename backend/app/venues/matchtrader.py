@@ -13,6 +13,7 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from .base import Capability, Codec, FixtureTransport, VenueAdapter
+from .transports import TransportError
 
 
 class MatchTraderCodec(Codec):
@@ -96,17 +97,32 @@ class MatchTraderAdapter(VenueAdapter):
     def instruments(self) -> list[dict[str, Any]]:
         return []  # station 3 syncs from the venue on first live connect
 
+    def _call(self, method: str, payload: dict) -> dict:
+        """One round trip; a transport failure becomes a rejection with
+        the §45.15 word — never an exception past the adapter."""
+        try:
+            return self.transport.call(method, payload)
+        except TransportError as exc:
+            return {"__transport_error__": str(exc), "__normalized__": exc.normalized}
+
     def place_order(self, intent: Mapping[str, Any]) -> dict[str, Any]:
         if self.transport is None:
             return {"ok": False, "error": "no transport", "normalized": "unknown"}
-        return self.codec.decode_ack(
-            self.transport.call("POST /api/v2/trade/order", self.codec.encode_order(intent)))
+        response = self._call("POST /api/v2/trade/order", self.codec.encode_order(intent))
+        if "__transport_error__" in response:
+            return {"ok": False, "error": response["__transport_error__"],
+                    "normalized": response["__normalized__"]}
+        return self.codec.decode_ack(response)
 
     def cancel_order(self, venue_order_id: str) -> dict[str, Any]:
         if self.transport is None:
             return {"ok": False, "error": "no transport", "normalized": "unknown"}
-        response = self.transport.call("POST /api/v2/trade/cancel",
+        response = self._call("POST /api/v2/trade/cancel",
                                        {"ticket": int(venue_order_id)})
+        if "__transport_error__" in response:
+            return {"ok": False, "status": "rejected",
+                    "error": response["__transport_error__"],
+                    "normalized": response["__normalized__"]}
         ok = response.get("status") == "OK"
         return {"ok": ok, "status": "cancelled" if ok else "rejected",
                 "error": None if ok else response.get("message"),
@@ -117,8 +133,10 @@ class MatchTraderAdapter(VenueAdapter):
                 "normalized": "venue-rule"}
 
     def positions(self) -> list[dict[str, Any]]:
-        return self._normalize(self.transport.call("GET /api/v2/account/positions", {})
-                               if self.transport else {})
+        if self.transport is None:
+            return []
+        response = self._call("GET /api/v2/account/positions", {})
+        return self._normalize(response if "__transport_error__" not in response else {})
 
     def history(self, since_ms: int) -> list[dict[str, Any]]:  # pragma: no cover
         return []
@@ -126,7 +144,9 @@ class MatchTraderAdapter(VenueAdapter):
     def venue_truth(self) -> dict[str, Any]:
         if self.transport is None:
             return {"positions": [], "orders": [], "truth_label": "inferred"}
-        response = self.transport.call("GET /api/v2/account/positions", {})
+        response = self._call("GET /api/v2/account/positions", {})
+        if "__transport_error__" in response:
+            response = {}
         return {"positions": self._normalize(response), "orders": [],
                 "truth_label": "declared"}
 
