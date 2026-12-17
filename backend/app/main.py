@@ -1,7 +1,8 @@
 """The FastAPI application factory — tier 3's front door (Plan §12).
 
-Routers register per domain; lifespan wires the event bus to the loop and
-creates tables in dev (production uses the migration runner)."""
+Routers register per domain; lifespan wires the event bus to the loop,
+creates tables in dev (production uses the migration runner), and starts
+§24.2's reconciliation heartbeat."""
 
 from __future__ import annotations
 
@@ -11,7 +12,8 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import alerts_router, auth_router, copier_logs_router, copiers_router, monitor_router
+from .api import (alerts_router, auth_router, copier_logs_router, copiers_router,
+                  monitor_router, trading_router)
 from .core.config import get_settings
 from .core.db import init_db
 from .core.events import get_bus
@@ -25,7 +27,21 @@ async def lifespan(app: FastAPI):
 
     get_bus().bind_loop(asyncio.get_running_loop())
     init_db()  # dev/tests; production runs migrations
+
+    # §24.2's heartbeat: the reconciliation cycle, 60 s by default. Fail-soft
+    # daemon — a cycle that raises is logged and the next heartbeat retries.
+    settings = get_settings()
+    from .core.db import SessionLocal
+    from .engines.reconciliation import ReconciliationEngine, ReconciliationLoop
+    from .runtime import get_runtime
+
+    loop = ReconciliationLoop(ReconciliationEngine(get_runtime()), SessionLocal,
+                              interval_s=getattr(settings, "reconciliation_interval_s", 60.0))
+    if getattr(settings, "reconciliation_enabled", True):
+        loop.start()
+    app.state.reconciliation_loop = loop
     yield
+    loop.stop()
 
 
 def create_app() -> FastAPI:
@@ -43,6 +59,7 @@ def create_app() -> FastAPI:
     app.include_router(copier_logs_router)
     app.include_router(alerts_router)
     app.include_router(monitor_router)
+    app.include_router(trading_router)
 
     @app.get("/api/health")
     def health() -> dict:

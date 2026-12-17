@@ -97,14 +97,17 @@ class RailsResult:
 
 
 def is_exit(position_qty: float, side: str, qty: float) -> bool:
-    """An exit reduces the instrument's exposure: same-side reduction of a
-    net position, or any order against an existing net position. Exits are
-    always allowed below the platform kill's everything-off state (§48.2)."""
+    """An exit reduces the instrument's exposure: an order against the
+    existing net position (opposite side — a partial close or a flip; the
+    flip's residual entry-sized tail is priced by the venue, the rail's
+    question is only 'does this reduce?'). Same-side orders are entries
+    whatever their size — buying more of a long never reduces it. Exits
+    are always allowed below the platform kill's everything-off state
+    (§48.2)."""
     if position_qty == 0:
         return False
     direction = 1.0 if side == "buy" else -1.0
-    # opposite side of the net position, or a reduction of the same side
-    return (position_qty * direction < 0) or (abs(qty) <= abs(position_qty) and position_qty * direction > 0)
+    return position_qty * direction < 0
 
 
 def run_rails(*, account: Mapping[str, Any], instrument: str, side: str, qty: float,
@@ -112,11 +115,13 @@ def run_rails(*, account: Mapping[str, Any], instrument: str, side: str, qty: fl
               open_positions: int, orders_today: int,
               day_realized_pnl: float, now: datetime | None = None,
               session_open: bool = True,
-              kills_active: Mapping[str, bool] | None = None) -> RailsResult:
+              kills_active: Mapping[str, bool] | None = None,
+              surface: str = "ticket") -> RailsResult:
     """Run the seven checks in the fixed order. `account` carries the risk
     settings (rails JSON on the accounts table); `kills_active` carries the
-    D8 switch state for the account's scope. The first failure stops the
-    run and names the rail."""
+    D8 switch state for the account's scope; `surface` tells rail 7 whether
+    the intent is the operator's own flatten (D8's second switch). The
+    first failure stops the run and names the rail."""
     now = now or datetime.now(timezone.utc)
     rails = account.get("rails") or {}
     outcomes: list[RailOutcome] = []
@@ -183,10 +188,22 @@ def run_rails(*, account: Mapping[str, Any], instrument: str, side: str, qty: fl
 
     # 7 — kill switch, checked LAST so nothing races it (§48.2, D8)
     kills = kills_active or {}
-    if kills.get("platform") or kills.get("venue") or kills.get("account"):
-        scope = next(k for k in ("platform", "venue", "account") if kills.get(k))
-        outcomes.append(RailOutcome("kill_switch", False, scope))
-        return reject("kill_switch", f"trading is halted ({scope} kill switch active)")
-    outcomes.append(RailOutcome("kill_switch", True, "clear"))
+    active = [k for k in ("platform", "venue", "account") if kills.get(k)]
+    if active:
+        scope = active[0]
+        if surface == "kill":
+            # the operator's flatten action itself — the exit D8's second
+            # switch exists to make; it proceeds under any halt
+            outcomes.append(RailOutcome("kill_switch", True, f"flatten under {scope} kill"))
+        elif exit_order and not kills.get("platform"):
+            # stop-intents stops NEW intents: an exit still passes at
+            # venue/account scope so exposure can be reduced while halted
+            outcomes.append(RailOutcome("kill_switch", True, f"exit under {scope} kill"))
+        else:
+            outcomes.append(RailOutcome("kill_switch", False, scope))
+            return reject("kill_switch",
+                          f"trading is halted ({scope} kill switch active)")
+    else:
+        outcomes.append(RailOutcome("kill_switch", True, "clear"))
 
     return result

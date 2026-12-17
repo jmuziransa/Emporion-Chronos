@@ -175,8 +175,11 @@ class PaperAdapter(VenueAdapter):
     def history(self, since_ms: int) -> list[dict[str, Any]]:
         return [dict(h) for h in self._history]
 
-    # -- reconciliation (§55.1): the paper venue declares its own truth
+    # -- reconciliation (§55.1): the paper venue declares its own truth —
+    #    but §55.6 never upgrades simulated to real: the label stays
+    #    'simulated' so downstream (certificates, rankings) can never
+    #    mistake it for a live venue's word
     def venue_truth(self) -> dict[str, Any]:
         return {"positions": self.positions(),
                 "orders": [o for o in self._orders.values() if o["status"] == "working"],
-                "truth_label": "declared"}
+                "truth_label": "simulated"}

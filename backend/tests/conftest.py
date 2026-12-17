@@ -20,13 +20,24 @@ import pytest  # noqa: E402
 
 @pytest.fixture(autouse=True)
 def _reset_bus():
-    """A fresh bus and alert engine per test keeps SSE/subscriber and
-    escalation state isolated."""
-    from app.core import events
+    """A fresh bus, alert engine, adapter runtime, and hot store per test
+    keeps SSE/subscriber state, escalation timers, the per-account adapter
+    cache (whose simulated paper positions are per-account state), and the
+    forming-bar/ring state (which would otherwise leak bars between tests)
+    isolated."""
+    from app.core import events, hotstore
     from app.engines.alerts import engine as alerts_engine
+    from app import runtime
 
     events._BUS = events.EventBus()
     alerts_engine._ENGINE = alerts_engine.AlertEngine()
+    # the hot store resets first (dropping the cached client — HotStore()
+    # alone would wrap the same fakeredis and leak rings across tests);
+    # the runtime captures get_hotstore() at construction, so it must be
+    # rebuilt after the store it will hold
+    hotstore._REDIS = None
+    hotstore._HOT = hotstore.HotStore()
+    runtime._RUNTIME = runtime.Runtime()
     yield
 
 

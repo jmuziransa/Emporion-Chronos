@@ -79,11 +79,15 @@ def build_intent(**kwargs: Any) -> OrderIntent:
 
 
 class Relay:
-    def __init__(self, db: Session, adapters: Mapping[str, Any]) -> None:
-        """`adapters` maps venue slug -> adapter instance (created by the
-        registry with the right transport per venue)."""
+    def __init__(self, db: Session, adapters: Mapping[str, Any] | None = None,
+                 adapter_resolver: Any = None) -> None:
+        """`adapters` maps venue slug -> shared adapter instance (stateless
+        venues). `adapter_resolver` (account_id, venue_slug) -> adapter
+        overrides the map for per-account venues — the runtime passes one so
+        the paper venue's simulated state is per-account by construction."""
         self.db = db
-        self.adapters = adapters
+        self.adapters = adapters or {}
+        self.adapter_resolver = adapter_resolver
         self.audit = AuditChain(db)
         self._account_locks: dict[int, threading.Lock] = {}
         self._locks_guard = threading.Lock()
@@ -136,6 +140,7 @@ class Relay:
             day_realized_pnl=day_pnl,
             session_open=self._session_open(intent.instrument),
             kills_active=self._kills_active(account, venue),
+            surface=intent.surface,
         )
         # every rail outcome is journaled (§48.8)
         self.audit.append("rail", {
@@ -160,6 +165,13 @@ class Relay:
                           reject_reason=f"{rails.rejection.rail}: {rails.rejection.reason}")
             self.db.add(order)
             self.db.commit()
+            self._publish(intent.account_id, "order", {
+                "event": "rejected", "surface": intent.surface, "status": "rejected",
+                "instrument": intent.instrument, "side": intent.side, "qty": intent.quantity,
+                "client_order_id": intent.client_order_id,
+                "rail": rails.rejection.rail, "reason": rails.rejection.reason,
+                "remedy": rails.rejection.remedy,
+            })
             return RelayResult(False, order_id=order.id, status="rejected",
                                client_order_id=intent.client_order_id,
                                rail_rejection=rails.rejection, rails=rails)
@@ -174,7 +186,12 @@ class Relay:
         self.db.flush()
 
         # ---- venue dispatch (§48.3) -----------------------------------------
-        adapter = self.adapters.get(venue.slug if venue else "paper")
+        # the resolver (per-account adapters) wins when present; the shared
+        # map is the stateless-venue fallback
+        if self.adapter_resolver is not None:
+            adapter = self.adapter_resolver(intent.account_id, venue.slug if venue else "paper")
+        else:
+            adapter = self.adapters.get(venue.slug if venue else "paper")
         if adapter is None:
             order.status = "rejected"
             order.reject_reason = f"no adapter for venue {venue.slug!r}"
@@ -206,9 +223,62 @@ class Relay:
         if fill:
             self._record_fill(order, fill)
         self.db.commit()
+        self._publish(intent.account_id, "order", {
+            "event": "placed", "order_id": order.id, "surface": intent.surface,
+            "instrument": intent.instrument, "side": intent.side, "qty": intent.quantity,
+            "status": order.status, "client_order_id": intent.client_order_id,
+        })
         return RelayResult(True, order_id=order.id, status=order.status,
                            client_order_id=intent.client_order_id, rails=rails,
                            fill=fill, venue_order_id=order.venue_order_id)
+
+    # -- cancels (§48.7): always allowed — an exit is never rail-blocked -----
+    # A cancel that races a fill resolves by venue truth: too-late-with-fill
+    # means the fill stands and the cancel reports exactly that.
+
+    def cancel(self, order_id: int) -> RelayResult:
+        order = self.db.get(Order, order_id)
+        if order is None:
+            return RelayResult(False, status="unknown")
+        with self._lock_for(order.account_id):
+            order = self.db.get(Order, order_id)
+            if order is None:
+                return RelayResult(False, status="unknown")
+            if order.status not in ("working", "dispatched"):
+                return RelayResult(False, order_id=order.id, status=order.status,
+                                   client_order_id=order.client_order_id)
+            account = self.db.get(Account, order.account_id)
+            venue = self.db.get(Venue, account.venue_id)
+            if self.adapter_resolver is not None:
+                adapter = self.adapter_resolver(order.account_id, venue.slug)
+            else:
+                adapter = self.adapters.get(venue.slug)
+            response = adapter.cancel_order(order.venue_order_id) if order.venue_order_id \
+                else {"ok": True, "status": "cancelled"}
+            self.audit.append("cancel", {
+                "client_order_id": order.client_order_id,
+                "venue_order_id": order.venue_order_id,
+                "outcome": "cancelled" if response.get("ok") else response.get("error"),
+            })
+            if response.get("ok"):
+                order.status = "cancelled"
+            self.db.commit()
+            self._publish(order.account_id, "order", {
+                "event": "cancel", "order_id": order.id,
+                "client_order_id": order.client_order_id, "status": order.status,
+                "too_late_with_fill": not response.get("ok"),
+            })
+            return RelayResult(bool(response.get("ok")), order_id=order.id, status=order.status,
+                               client_order_id=order.client_order_id)
+
+    # -- the panels' live feed (§35.3): every order/fill/correction lands on
+    #    the bus as it happens — surfaces read state, they never guess ------
+
+    def _publish(self, account_id: int, kind: str, payload: dict[str, Any]) -> None:
+        from ...core.events import get_bus
+
+        get_bus().publish_sync(f"account.{account_id}:{kind}", payload)
+        get_bus().publish_sync(f"accounts", {"account_id": account_id, "kind": kind, **payload})
 
     # -- fills: the record is append-only; the journal auto-feeds (§17.1) ----
 
@@ -223,6 +293,12 @@ class Relay:
         self.audit.append("fill", {
             "client_order_id": order.client_order_id, "price": row.price,
             "qty": row.qty, "order_id": order.id, "fill_id": row.id,
+            "truth_label": fill.get("truth_label", "inferred"),
+        })
+        self._publish(order.account_id, "fill", {
+            "event": "fill", "order_id": order.id, "fill_id": row.id,
+            "instrument": order.instrument, "side": order.side,
+            "price": row.price, "qty": row.qty,
             "truth_label": fill.get("truth_label", "inferred"),
         })
         return row

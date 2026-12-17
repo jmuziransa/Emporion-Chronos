@@ -18,9 +18,12 @@ build/
 *.tsbuildinfo
 
 # Data & secrets — never commit runtime state or credentials
+# NOTE: data/ is ANCHORED to the repo root — an unanchored 'data/' would
+# also swallow backend/app/data, the source package (that is exactly how
+# the Phase 0.5 data plane once failed to commit)
 *.db
 *.sqlite3
-data/
+/data/
 .env
 .env.*
 !.env.example

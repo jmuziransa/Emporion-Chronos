@@ -169,3 +169,27 @@ class KillSwitch(Base):
     flatten: Mapped[bool] = mapped_column(Boolean, default=False)
     reason: Mapped[str | None] = mapped_column(String(255))
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class ReconciliationEvent(Base):
+    """One reconciliation cycle for one account (§24.2, §55.1): what the
+    venue said, what the platform had, what was corrected. The venue's word
+    wins one-directionally — the platform corrects toward the venue, never
+    the reverse. Every corrected field carries the venue's confidence label
+    (§55.6: declared | inferred | computed | simulated — never silently
+    upgraded), and each divergent cycle bumps the disagreement metric that
+    §62 tracks against its <0.5% budget."""
+
+    __tablename__ = "reconciliation_events"
+    __table_args__ = (Index("ix_recon_account_id", "account_id", "id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    divergences: Mapped[list] = mapped_column(JSON, default=list)
+    # each: {kind, instrument, platform, venue, action, label}
+    positions_corrected: Mapped[int] = mapped_column(Integer, default=0)
+    positions_closed: Mapped[int] = mapped_column(Integer, default=0)
+    disagree: Mapped[bool] = mapped_column(Boolean, default=False)
+    venue_label: Mapped[str] = mapped_column(String(16), default="inferred")
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
