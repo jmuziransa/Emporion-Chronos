@@ -10,6 +10,7 @@ from .alerts import router as alerts_router
 from .monitor import router as monitor_router
 from .trading import router as trading_router
 from .fleet import router as fleet_router
+from .market import router as market_router
 
 __all__ = ["auth_router", "copiers_router", "copier_logs_router", "alerts_router",
-           "monitor_router", "trading_router", "fleet_router"]
+           "monitor_router", "trading_router", "fleet_router", "market_router"]

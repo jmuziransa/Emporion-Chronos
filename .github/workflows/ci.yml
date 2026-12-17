@@ -15,7 +15,7 @@ jobs:
           python-version: "3.12"
       - name: Install backend deps
         working-directory: backend
-        run: pip install -r requirements.txt
+        run: pip install -r requirements.txt pytest pytest-asyncio
       - name: Run test suite (unit + fixtures + golden snapshots)
         working-directory: backend
         run: python -m pytest -q
@@ -50,18 +50,15 @@ jobs:
         run: node --test
 
   frontend-build:
+    # Phase 1e: the terminal — a production build must pass on every push.
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Install and build
+      - name: Install and build the terminal
         working-directory: frontend
         run: |
-          if [ -f package.json ]; then
-            npm ci || npm install
-            npm run build --if-present
-          else
-            echo "frontend not yet scaffolded — skipping"
-          fi
+          npm ci || npm install
+          npm run build
