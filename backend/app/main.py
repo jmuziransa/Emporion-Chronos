@@ -14,8 +14,9 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from .api import (alerts_router, analysis_router, auth_router, bots_router,
                   community_router, copier_logs_router, copiers_router, fleet_router,
-                  hardening_router, market_router, monitor_router, practice_router,
-                  replay_router, strategies_router, trading_router)
+                  hardening_router, library_router, market_router, monitor_router,
+                  practice_router, replay_router, social_router, strategies_router,
+                  trading_router)
 from .core.config import get_settings
 from .core.db import init_db
 from .core.events import get_bus
@@ -110,6 +111,8 @@ def create_app() -> FastAPI:
     app.include_router(replay_router)
     app.include_router(practice_router)
     app.include_router(analysis_router)
+    app.include_router(social_router)
+    app.include_router(library_router)
     app.include_router(strategies_router)
 
     @app.get("/api/health")
