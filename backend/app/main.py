@@ -12,9 +12,9 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import (alerts_router, auth_router, bots_router, copier_logs_router,
-                  copiers_router, fleet_router, hardening_router, market_router,
-                  monitor_router, trading_router)
+from .api import (alerts_router, auth_router, bots_router, community_router,
+                  copier_logs_router, copiers_router, fleet_router, hardening_router,
+                  market_router, monitor_router, trading_router)
 from .core.config import get_settings
 from .core.db import init_db
 from .core.events import get_bus
@@ -93,6 +93,7 @@ def create_app() -> FastAPI:
     app.include_router(market_router)
     app.include_router(bots_router)
     app.include_router(hardening_router)
+    app.include_router(community_router)
 
     @app.get("/api/health")
     def health() -> dict:

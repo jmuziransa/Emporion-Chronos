@@ -2,6 +2,7 @@
 Table 9). Each module registers its tables on the shared Base; the migration
 runner (db/) ships with every phase."""
 
-from . import identity, copying, trading, journal, news, market, fleet, bots, hardening
+from . import (identity, copying, trading, journal, news, market, fleet,
+                bots, hardening, community)
 
-__all__ = ["identity", "copying", "trading", "journal", "news", "market", "fleet", "bots", "hardening"]
+__all__ = ["identity", "copying", "trading", "journal", "news", "market", "fleet", "bots", "hardening", "community"]
