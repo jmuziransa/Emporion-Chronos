@@ -23,6 +23,7 @@ from sqlalchemy.orm import Session
 
 from ...core.security import new_client_order_id
 from ...models.journal import JournalEntry
+from ...models.market import Instrument
 from ...models.trading import (Account, Fill, KillSwitch, Order, Position,
                                Venue)
 from ...models.identity import utcnow
@@ -132,7 +133,8 @@ class Relay:
         position_qty = self._position_qty(intent.account_id, intent.instrument)
         rails = run_rails(
             account={"rails": account.rails or {}, "equity": account.equity,
-                     "day_start_equity": getattr(account, "day_start_equity", None),
+                     "day_start_equity": account.equity,   # the day-start anchor: the
+                         # account's equity column until a day-anchor exists
                      "position_qty_instrument": position_qty},
             instrument=intent.instrument, side=intent.side, qty=intent.quantity,
             client_order_id=intent.client_order_id, recent_order_ids=recent_ids,
@@ -362,13 +364,41 @@ class Relay:
                 .count())
 
     def _day_realized_pnl(self, account_id: int) -> float:
+        """The account's realized P&L for the trading day, in currency:
+        FIFO over the day's fills, scaled by the instrument's contract
+        size (the registry's units-per-lot, §50.7). Reconciliation
+        (§24.2) still refines against venue truth on its cycle; this is
+        the rails' own word between cycles."""
         now = datetime.now(timezone.utc)
         start = now.replace(hour=0, minute=0, second=0, microsecond=0)
         fills = (self.db.query(Fill).join(Order)
-                 .filter(Order.account_id == account_id, Fill.filled_at >= start).all())
-        # realized P&L approximation from position closes; reconciliation
-        # (§24.2) refines against venue truth on its cycle
-        return 0.0 if not fills else 0.0  # precise accounting arrives with reconciliation
+                 .filter(Order.account_id == account_id, Fill.filled_at >= start)
+                 .order_by(Fill.id).all())
+        realized = 0.0
+        lots: dict[str, list[list[float]]] = {}   # instrument -> [qty, price, units]
+        for fill in fills:
+            order = self.db.get(Order, fill.order_id)
+            queue = lots.setdefault(order.instrument, [])
+            units = self._units_per_lot(order.instrument)
+            signed = fill.qty if order.side == "buy" else -fill.qty
+            if signed > 0:
+                queue.append([signed, fill.price, units])
+                continue
+            remaining = -signed
+            while remaining > 1e-9 and queue:
+                take = min(remaining, queue[0][0])
+                realized += (fill.price - queue[0][1]) * take * queue[0][2]
+                queue[0][0] -= take
+                remaining -= take
+                if queue[0][0] <= 1e-9:
+                    queue.pop(0)
+        return realized
+
+    def _units_per_lot(self, instrument_symbol: str) -> float:
+        row = (self.db.query(Instrument)
+               .filter(Instrument.symbol == instrument_symbol).first())
+        units = float(row.units_per_lot) if row is not None else 0.0
+        return units if units > 0 else 100_000.0
 
     def _session_open(self, instrument: str) -> bool:
         """The instrument's venue session from metadata (§50.10). Paper venue

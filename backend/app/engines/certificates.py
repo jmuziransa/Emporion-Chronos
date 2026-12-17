@@ -32,7 +32,7 @@ def composite_risk_score(max_drawdown_pct: float, daily_loss_days: int,
                          record_days: int,
                          slippage_pct_of_spread: float) -> tuple[float, str]:
     dd_points = max_drawdown_pct / DD_ANCHOR * 100.0
-    loss_points = (daily_loss_days / record_days * 100.0) / LOSS_DAYS_ANCHOR * 100.0
+    loss_points = (daily_loss_days / max(record_days, 1) * 100.0) / LOSS_DAYS_ANCHOR * 100.0
     slip_points = slippage_pct_of_spread / SLIP_ANCHOR * 100.0
     score = (dd_points * WEIGHTS[0] + loss_points * WEIGHTS[1]
              + slip_points * WEIGHTS[2])
@@ -40,18 +40,23 @@ def composite_risk_score(max_drawdown_pct: float, daily_loss_days: int,
     return round(score, 1), band
 
 
-def build_certificate(user_id: int, account_id: int, record_days: int,
+def build_certificate(user_id: int, account_id: int | None, record_days: int,
                       max_drawdown_pct: float, daily_loss_days: int,
                       slippage_pct_of_spread: float,
-                      total_trades: int, win_rate_pct: float) -> dict[str, Any]:
+                      total_trades: int, win_rate_pct: float,
+                      truth_label: str = "declared",
+                      note: str | None = None) -> dict[str, Any]:
     """The certificate: score, inputs, band, and the integrity hash. The
     caller supplies RECORD-derived inputs — the builder does not read
-    bars or guess stats; garbage in, garbage signed."""
+    bars or guess stats; garbage in, garbage signed. `truth_label`
+    distinguishes live-record certificates (declared) from paper-marked
+    ones (simulated, §54.3: a competition win is honest about being a
+    paper win)."""
     score, band = composite_risk_score(max_drawdown_pct, daily_loss_days,
                                        record_days, slippage_pct_of_spread)
     certificate = {
         "version": 1, "user_id": user_id, "account_id": account_id,
-        "truth_label": "declared",            # certified from live record only
+        "truth_label": truth_label,
         "record_days": record_days, "total_trades": total_trades,
         "win_rate_pct": round(win_rate_pct, 2),
         "inputs": {
@@ -61,6 +66,8 @@ def build_certificate(user_id: int, account_id: int, record_days: int,
         },
         "composite_score": score, "band": band,
     }
+    if note:
+        certificate["note"] = note
     certificate["integrity_sha256"] = hashlib.sha256(
         json.dumps(certificate, sort_keys=True, separators=(",", ":")).encode()
     ).hexdigest()
