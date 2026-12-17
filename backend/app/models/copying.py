@@ -132,6 +132,27 @@ class DeferredIntent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
+class CopyShadow(Base):
+    """§49.12's copy_state — the engine's crash-recoverable checkpoint per
+    (leg, instrument): the target net it is converging to, the shadow
+    ledger of what it has actually submitted, and the rebase offset that
+    preserves an intentional deviation. Table state, not process state:
+    after a crash the engine resumes from these rows instead of
+    reconciling from zero."""
+
+    __tablename__ = "copy_shadows"
+    __table_args__ = (UniqueConstraint("leg_id", "instrument"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    leg_id: Mapped[int] = mapped_column(ForeignKey("copy_legs.id"), index=True)
+    instrument: Mapped[str] = mapped_column(String(32))          # platform-canonical follower symbol
+    leader_instrument: Mapped[str] = mapped_column(String(32))   # the leader symbol it tracks
+    target_qty: Mapped[float] = mapped_column(Float, default=0.0)     # signed lots
+    shadow_qty: Mapped[float] = mapped_column(Float, default=0.0)     # the engine's book of submitted net
+    rebase_offset: Mapped[float] = mapped_column(Float, default=0.0)  # §46.4: accepted deviation
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
 class CopyEvent(Base):
     """§49.12: group_events — the audit-style stream: diff applied, rail
     verdicts, halts, resumes, rebases, resyncs. The §49.5 worked session is

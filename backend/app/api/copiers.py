@@ -118,3 +118,109 @@ def update_leg(group_id: int, leg_id: int, body: LegUpdate,
         leg.paused = body.paused
     db.commit()
     return {"ok": True, "leg_id": leg.id}
+
+
+# -- the engine surface (§49.6): cycle, state, resync/rebase, halt/resume -----
+
+def _own_leg(db: Session, user: User, group_id: int, leg_id: int) -> tuple[CopyGroup, CopyLeg]:
+    group = _own_group(db, user, group_id)
+    leg = next((l for l in group.legs if l.id == leg_id), None)
+    if leg is None:
+        raise HTTPException(404, "leg not found")
+    return group, leg
+
+
+def _engine(db: Session):
+    from ..engines.copying import CopyEngine
+    from ..runtime import get_runtime
+
+    return CopyEngine(get_runtime())
+
+
+@router.post("/groups/{group_id}/cycle")
+def run_cycle(group_id: int, user: User = Depends(get_current_user),
+              db: Session = Depends(get_db)) -> dict:
+    """One leader-diff cycle now — the same code the engine loop runs on
+    its 2-second heartbeat (§49.3): read leader truth, converge legs,
+    pick up due deferred intents."""
+    group = _own_group(db, user, group_id)
+    return _engine(db).cycle_group(db, group)
+
+
+@router.get("/groups/{group_id}/state")
+def group_state(group_id: int, user: User = Depends(get_current_user),
+                db: Session = Depends(get_db)) -> dict:
+    """The convergence panel: per leg and instrument, target vs actual vs
+    the engine's book — divergence visible before it becomes a halt."""
+    from sqlalchemy import select as _select
+
+    from ..models.copying import CopyShadow
+    from ..models.trading import Position
+
+    group = _own_group(db, user, group_id)
+    legs = []
+    for leg in group.legs:
+        shadows = db.scalars(_select(CopyShadow).where(CopyShadow.leg_id == leg.id)).all()
+        positions = {p.instrument: p.qty for p in db.scalars(
+            _select(Position).where(Position.account_id == leg.follower_account_id,
+                                     Position.status == "open"))}
+        instruments = [{
+            "instrument": s.instrument, "leader_instrument": s.leader_instrument,
+            "target": s.target_qty, "actual": positions.get(s.instrument, 0.0),
+            "engine_book": s.shadow_qty, "rebase_offset": s.rebase_offset,
+            "divergent": abs(positions.get(s.instrument, 0.0) - s.target_qty) > 0.005,
+        } for s in shadows]
+        legs.append({"id": leg.id, "label": leg.label, "state": leg.state,
+                     "paused": leg.paused, "halted_reason": leg.halted_reason,
+                     "instruments": instruments})
+    return {"group_id": group.id, "leader_account_id": group.leader_account_id,
+            "legs": legs}
+
+
+class ResyncRequest(BaseModel):
+    confirm: bool = False      # §49.12: resync_default 'ask' — a confirmation
+
+
+@router.post("/groups/{group_id}/legs/{leg_id}/resync")
+def resync_leg(group_id: int, leg_id: int, body: ResyncRequest,
+               user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)) -> dict:
+    """§49.6: force the follower back to the leader's shape. The default is
+    ask — the converging diffs submit only with confirm=true."""
+    group, leg = _own_leg(db, user, group_id, leg_id)
+    return _engine(db).resync(db, leg, confirm=body.confirm)
+
+
+@router.post("/groups/{group_id}/legs/{leg_id}/rebase")
+def rebase_leg(group_id: int, leg_id: int, user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)) -> dict:
+    """§49.6: accept the deviation — the offset preserves the follower's
+    current shape and copying continues from the new baseline."""
+    group, leg = _own_leg(db, user, group_id, leg_id)
+    return _engine(db).rebase(db, leg)
+
+
+class HaltRequest(BaseModel):
+    reason: str | None = None
+
+
+@router.post("/groups/{group_id}/legs/{leg_id}/halt")
+def halt_leg(group_id: int, leg_id: int, body: HaltRequest,
+             user: User = Depends(get_current_user), db: Session = Depends(get_db)) -> dict:
+    group, leg = _own_leg(db, user, group_id, leg_id)
+    leg.state = "halted"
+    leg.halted_reason = body.reason or "halted by owner"
+    db.commit()
+    return {"leg_id": leg.id, "state": "halted"}
+
+
+@router.post("/groups/{group_id}/legs/{leg_id}/resume")
+def resume_leg(group_id: int, leg_id: int, user: User = Depends(get_current_user),
+               db: Session = Depends(get_db)) -> dict:
+    """Resume keeps the current book — positions are NOT converged until a
+    resync/rebase decides what the baseline is (§49.6's explicit choice)."""
+    group, leg = _own_leg(db, user, group_id, leg_id)
+    leg.state = "active"
+    leg.halted_reason = None
+    db.commit()
+    return {"leg_id": leg.id, "state": "active"}

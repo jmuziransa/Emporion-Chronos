@@ -40,8 +40,20 @@ async def lifespan(app: FastAPI):
     if getattr(settings, "reconciliation_enabled", True):
         loop.start()
     app.state.reconciliation_loop = loop
+
+    # §49.3's copy heartbeat: the leader-diff cycle, 2 s by default — a
+    # leader fill propagates on the next tick at the latest. All engine
+    # state is table state, so a restart costs at most one cycle.
+    from .engines.copying import CopyEngine, CopyLoop
+
+    copy_loop = CopyLoop(CopyEngine(get_runtime()), SessionLocal,
+                         interval_s=getattr(settings, "copy_interval_s", 2.0))
+    if getattr(settings, "copy_engine_enabled", True):
+        copy_loop.start()
+    app.state.copy_loop = copy_loop
     yield
     loop.stop()
+    copy_loop.stop()
 
 
 def create_app() -> FastAPI:
