@@ -2,7 +2,7 @@
   "name": "Emporion Chronos",
   "short_name": "Chronos",
   "description": "The honest trading terminal — the chart, the ticket, the record.",
-  "start_url": "/",
+  "start_url": "/trade",
   "display": "standalone",
   "background_color": "#0c0e12",
   "theme_color": "#0c0e12",

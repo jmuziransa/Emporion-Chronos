@@ -1,15 +1,18 @@
 "use client";
 
 /**
- * The watchlist (Plan §35.3) — the registry's instruments with live
- * quotes from the rings. A symbol with no tick says stale; the list never
- * invents a price (§50.5: staleness is a state, not a default).
+ * The watchlist (Plan §35.3, after the TradeLocker references) — the
+ * registry's instruments with live quotes from the rings, a search box,
+ * a favorites star and an All / Favorites filter. A symbol with no tick
+ * says stale; the list never invents a price (§50.5: staleness is a
+ * state, not a default).
  */
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "@/lib/api";
 
 const WATCH_KEY = "emporion.watchlist";
+const FAV_KEY = "emporion.favorites";
 
 export default function Watchlist({
   selected,
@@ -22,20 +25,26 @@ export default function Watchlist({
   const [quotes, setQuotes] = useState<Record<string, any>>({});
   const [instruments, setInstruments] = useState<any[]>([]);
   const [adding, setAdding] = useState("");
+  const [search, setSearch] = useState("");
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [favorites, setFavorites] = useState<string[]>([]);
 
   useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem(WATCH_KEY) ?? "[]");
-      if (Array.isArray(saved) && saved.length) {
-        setWatch(saved);
-        return;
-      }
+      if (Array.isArray(saved) && saved.length) setWatch(saved);
     } catch { /* fall through to the default */ }
+    try {
+      const favs = JSON.parse(window.localStorage.getItem(FAV_KEY) ?? "[]");
+      if (Array.isArray(favs)) setFavorites(favs);
+    } catch { /* no favorites yet */ }
     api.get("/api/market/instruments").then((rows) => {
-      const syms = rows.slice(0, 6).map((r: any) => r.symbol);
-      setWatch(syms);
+      if (!watch.length) {
+        setWatch(rows.slice(0, 6).map((r: any) => r.symbol));
+      }
       setInstruments(rows);
     }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -57,6 +66,16 @@ export default function Watchlist({
     window.localStorage.setItem(WATCH_KEY, JSON.stringify(next));
   }
 
+  function toggleFavorite(sym: string) {
+    setFavorites((favs) => {
+      const next = favs.includes(sym)
+        ? favs.filter((s) => s !== sym)
+        : [...favs, sym];
+      window.localStorage.setItem(FAV_KEY, JSON.stringify(next));
+      return next;
+    });
+  }
+
   function add() {
     const sym = adding.trim().toUpperCase();
     if (!sym || watch.includes(sym)) return;
@@ -71,9 +90,29 @@ export default function Watchlist({
     }
   }
 
+  const shown = useMemo(() => {
+    let rows = watch;
+    if (onlyFavorites) rows = rows.filter((s) => favorites.includes(s));
+    if (search.trim()) {
+      const q = search.trim().toUpperCase();
+      rows = watch.filter((s) => s.includes(q));
+    }
+    return rows;
+  }, [watch, favorites, onlyFavorites, search]);
+
   return (
     <div>
-      {watch.map((sym) => {
+      {/* the references' watchlist header: search, the filter, favorites */}
+      <div style={{ display: "flex", gap: 4, marginBottom: 6 }}>
+        <input placeholder="Search…" value={search}
+               onChange={(e) => setSearch(e.target.value)}
+               style={{ flex: 1 }} />
+        <button className={onlyFavorites ? "active" : ""}
+                title={onlyFavorites ? "all instruments" : "favorites only"}
+                onClick={() => setOnlyFavorites(!onlyFavorites)}>★</button>
+      </div>
+
+      {shown.map((sym) => {
         const q = quotes[sym];
         const spread = q && q.bid != null && q.ask != null ? q.ask - q.bid : null;
         return (
@@ -91,12 +130,21 @@ export default function Watchlist({
                 <span className="faint">{spread != null ? spread.toFixed(5) : "—"}</span>
               </span>
             )}
+            <span title="favorite"
+                  style={{ cursor: "pointer", padding: "0 2px",
+                           color: favorites.includes(sym) ? "var(--warn)" : "var(--text-faint)" }}
+                  onClick={(e) => { e.stopPropagation(); toggleFavorite(sym); }}>★</span>
             <span className="faint" style={{ cursor: "pointer", padding: "0 2px" }}
                   onClick={(e) => { e.stopPropagation(); remove(sym); }}>×</span>
           </div>
         );
       })}
-      {!watch.length && <div className="empty">the watchlist is empty</div>}
+      {!shown.length && (
+        <div className="empty">
+          {search.trim() ? "no symbol matches" : onlyFavorites
+            ? "no favorites yet — star a symbol" : "the watchlist is empty"}
+        </div>
+      )}
       <div className="faint" style={{ marginTop: 6, fontSize: 10 }}>
         bid / ask / spread — live from the rings; a symbol with no tick says stale
       </div>

@@ -23,7 +23,7 @@ export default function LoginPage() {
       const body = signup ? { email, password } : { email, password };
       const resp = await api.post(path, body);
       setToken(resp.token);
-      router.push("/");
+      router.push("/trade");
     } catch (err: any) {
       setError(err.status === 401 ? "wrong email or password" : String(err.message));
     } finally {

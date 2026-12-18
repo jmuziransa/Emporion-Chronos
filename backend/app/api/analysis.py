@@ -178,3 +178,22 @@ def tape(symbol: str, user: User = Depends(get_current_user),
             "reason": "no connected venue serves a trade tape for this symbol "
                       "(capability trade_tape=false); footprint views are not offered "
                       "rather than guessed"}
+
+
+@router.get("/insights/{account_id}")
+def account_insights(account_id: int, days: int = 90, instrument: str = "all",
+                     user: User = Depends(get_current_user),
+                     db: Session = Depends(get_db)) -> dict[str, Any]:
+    """The reader analytics (§37/§53, the TradeLocker reference's shape):
+    net P&L, expectancy, profit factor, win %, max drawdown and recovery
+    from the account's closed trades — the journal's own rows — plus the
+    cumulative curve, the per-day calendar and the habits. The sample note
+    appears until the averages mean anything; nothing is extrapolated."""
+    from ..engines.insights import insights_for_account
+    from ..models.trading import Account
+
+    row = db.get(Account, account_id)
+    if row is None or row.user_id != user.id:
+        raise HTTPException(404, "no such account")
+    return insights_for_account(db, account_id, days=max(7, min(days, 365)),
+                                 instrument=instrument)

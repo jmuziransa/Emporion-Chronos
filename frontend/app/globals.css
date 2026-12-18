@@ -387,3 +387,99 @@ button.sell-big { background: var(--down); border-color: var(--down); color: #2b
 /* the bottom positions strip with tabs + stats (§35.4) */
 .bottom-panel { display: flex; flex-direction: column; min-height: 180px; flex: 0 1 280px; }
 .bottom-panel .panel-body { overflow: auto; }
+
+/* the trade workspace (the references' /trade layout) */
+.trade-workspace {
+  display: flex; flex-direction: column; height: 100%; min-height: 480px;
+}
+.trade-main { display: flex; gap: 8px; flex: 1; min-height: 0; padding: 8px 8px 0 8px; }
+.trade-main > .panel { min-width: 0; }
+.chart-toolbar {
+  display: flex; align-items: center; gap: 6px;
+  padding: 4px 8px; border-bottom: 1px solid var(--border);
+}
+.chart-toolbar button {
+  padding: 2px 8px; font-size: 13px; line-height: 1.5; min-width: 28px;
+}
+.chart-toolbar .toolbar-sep {
+  width: 1px; height: 16px; background: var(--border);
+}
+
+/* the rail's TradeLocker-style sections */
+.sidenav-version {
+  font-size: 9px; color: var(--text-faint); margin: -6px 0 8px 0;
+  letter-spacing: 0.04em;
+}
+.sidenav-label {
+  font-size: 9px; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--text-faint); width: 100%; text-align: center;
+  margin: 4px 0 2px 0;
+}
+.sidenav-env {
+  font-size: 9px; font-weight: 700; letter-spacing: 0.08em;
+  padding: 2px 6px; border-radius: 6px; margin-bottom: 6px;
+  border: 1px solid var(--border); color: var(--text-dim);
+}
+.sidenav-env.env-live { color: var(--down); border-color: var(--down); }
+.sidenav-env.env-paper, .sidenav-env.env-demo { color: var(--accent); border-color: var(--accent); }
+
+/* the settings areas (the reference's settings popup) */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 100;
+  background: rgba(4, 6, 10, 0.66);
+  display: flex; align-items: center; justify-content: center;
+}
+.modal-card {
+  width: min(560px, 94vw); max-height: 86vh; overflow: auto;
+  background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: 12px; padding: 12px 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.5);
+}
+.modal-card header {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 8px;
+}
+.settings-body { display: flex; flex-direction: column; }
+.settings-row {
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 12px; padding: 9px 2px; border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.settings-row:last-child { border-bottom: none; }
+.settings-row input[type="checkbox"] { width: 16px; height: 16px; }
+
+/* the insights page (the references' Insights layout) */
+.insights-head { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px; }
+.stat-cards {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px; padding: 0 12px 12px 12px;
+}
+.stat-card {
+  background: var(--bg-panel); border: 1px solid var(--border);
+  border-radius: 10px; padding: 10px 12px;
+}
+.stat-card .k { font-size: 11px; color: var(--text-faint); display: flex; gap: 6px; align-items: baseline; }
+.stat-card .v { font-family: var(--mono); font-size: 20px; margin: 4px 0; }
+.stat-card .v.up { color: var(--up); }
+.stat-card .v.down { color: var(--down); }
+.stat-card .c { font-size: 11px; color: var(--text-faint); }
+.sample-banner {
+  display: flex; gap: 8px; margin: 0 12px 12px 12px; padding: 8px 10px;
+  border: 1px solid var(--border); border-radius: 8px;
+  background: var(--bg-panel); font-size: 12px; color: var(--text-dim);
+}
+.insights-body { padding: 0 12px 12px 12px; display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+.insights-body > .panel { flex: 1 1 340px; min-width: 300px; }
+.habit-card {
+  border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;
+  background: var(--bg-panel); margin-bottom: 8px;
+  display: flex; justify-content: space-between; gap: 10px; align-items: center;
+}
+.cal-day {
+  min-height: 44px; border-radius: 8px; border: 1px solid var(--border);
+  padding: 4px 6px; font-size: 11px; position: relative;
+}
+.cal-day.win { border-color: var(--up); }
+.cal-day.loss { border-color: var(--down); }
+.cal-day .d { position: absolute; top: 3px; right: 6px; color: var(--text-faint); font-size: 10px; }
+.cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.cal-head { font-size: 10px; color: var(--text-faint); text-align: center; }

@@ -1,19 +1,22 @@
 "use client";
 
 /**
- * The app shell (Plan §35.5, restyled after the TradeLocker references):
- * a left icon rail for navigation, so the top of every screen belongs to
- * analytics — account state on the terminal, page context everywhere else.
- * The rail is the platform's map: terminal, analysis, lab, library,
- * community, copiers, replay, competitions, and the kill switch, always
- * one click (§26.1).
+ * The app shell (Plan §35.5, after the TradeLocker references) — the
+ * left icon rail carries the navigation so the top of every screen
+ * belongs to analytics. The rail follows the references' structure: the
+ * brand, the version tag, a SPACES section (the platform's surfaces),
+ * the kill switch, the settings gear (the settings areas, their labels),
+ * the environment badge and the avatar — the account's context, never
+ * buried (§44.9).
  */
 
 import { useEffect, useState, type ReactNode } from "react";
 import { api } from "@/lib/api";
+import SettingsModal from "@/components/SettingsModal";
 
 const NAV = [
-  { id: "terminal", href: "/", label: "Terminal", icon: "chart" },
+  { id: "trade", href: "/trade", label: "Trade", icon: "chart" },
+  { id: "insights", href: "/insights", label: "Insights", icon: "spark" },
   { id: "analysis", href: "/analysis", label: "Analysis", icon: "bars" },
   { id: "lab", href: "/lab", label: "Strategy Lab", icon: "flask" },
   { id: "library", href: "/library", label: "Library", icon: "book" },
@@ -21,7 +24,6 @@ const NAV = [
   { id: "copiers", href: "/copiers", label: "Copiers", icon: "copy" },
   { id: "replay", href: "/replay", label: "Replay", icon: "rewind" },
   { id: "competitions", href: "/competitions", label: "Competitions", icon: "trophy" },
-  { id: "kill", href: "/kill", label: "Kill Switch", icon: "power" },
 ] as const;
 
 function Icon({ name }: { name: string }) {
@@ -35,6 +37,13 @@ function Icon({ name }: { name: string }) {
       return (
         <svg {...common}>
           <path d="M3 20h18" /><path d="M7 20V9" /><path d="M12 20V4" /><path d="M17 20v-7" />
+        </svg>
+      );
+    case "spark":
+      return (
+        <svg {...common}>
+          <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+          <path d="M18 16l.7 1.8L20.5 19l-1.8.7L18 21l-.7-1.8L15.5 18l1.8-.7z" />
         </svg>
       );
     case "bars":
@@ -84,12 +93,6 @@ function Icon({ name }: { name: string }) {
           <path d="M7 6H4a3 3 0 0 0 3 5" /><path d="M17 6h3a3 3 0 0 1-3 5" />
         </svg>
       );
-    case "power":
-      return (
-        <svg {...common}>
-          <path d="M12 2v9" /><path d="M18.4 6.6a9 9 0 1 1-12.8 0" />
-        </svg>
-      );
     default:
       return null;
   }
@@ -99,10 +102,16 @@ export default function AppShell({
   nav, topbar, children,
 }: { nav: string; topbar?: ReactNode; children: ReactNode }) {
   const [me, setMe] = useState<{ display_name?: string; email?: string } | null>(null);
+  const [env, setEnv] = useState<string | null>(null);
+  const [settingsOpen, setSettingsOpen] = useState(false);
 
-  // the avatar's initial — a real identity, not a decoration (§34)
+  // the avatar's initial and the environment badge — real identity, real
+  // context (§34, §44.9), fetched once per shell
   useEffect(() => {
     api.get("/api/auth/me").then(setMe).catch(() => {});
+    api.get("/api/accounts").then((rows) => {
+      if (rows?.length) setEnv(String(rows[0].environment).toUpperCase());
+    }).catch(() => {});
   }, []);
 
   const initial = (me?.display_name || me?.email || "?").slice(0, 1).toUpperCase();
@@ -110,14 +119,16 @@ export default function AppShell({
   return (
     <div className="app-shell">
       <nav className="sidenav">
-        <a href="/" className="sidenav-logo" title="Emporion Chronos">
+        <a href="/trade" className="sidenav-logo" title="Emporion Chronos">
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none"
                stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
             <path d="M4 5v14" /><path d="M4 12h9" /><path d="M13 5v14" />
             <circle cx="19" cy="7" r="2.2" /><circle cx="19" cy="17" r="2.2" />
           </svg>
         </a>
+        <div className="sidenav-version" title="the platform's version">0.1.0</div>
 
+        <div className="sidenav-label">spaces</div>
         {NAV.map((item) => (
           <a key={item.id} href={item.href}
              className={`sidenav-item${nav === item.id ? " active" : ""}`}
@@ -127,7 +138,32 @@ export default function AppShell({
         ))}
 
         <span className="sidenav-spacer" />
-        <a href="/login" className="sidenav-avatar" title={me?.display_name || me?.email || "sign in"}>
+
+        <a href="/kill" className="sidenav-item" title="Kill switch (§26.1)"
+           aria-label="Kill switch">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <path d="M12 2v9" /><path d="M18.4 6.6a9 9 0 1 1-12.8 0" />
+          </svg>
+        </a>
+        <button className="sidenav-item" title="Settings"
+                aria-label="Settings" onClick={() => setSettingsOpen(true)}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+            <circle cx="12" cy="12" r="3" />
+            <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.9 2.9l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.2a1.7 1.7 0 0 0-1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.9-2.9l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.2a1.7 1.7 0 0 0 1.5-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.9-2.9l.1.1a1.7 1.7 0 0 0 1.9.3h0a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.2a1.7 1.7 0 0 0 1 1.5h0a1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.9 2.9l-.1.1a1.7 1.7 0 0 0-.3 1.9v0a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.2a1.7 1.7 0 0 0-1.4 1z" />
+          </svg>
+        </button>
+
+        <div style={{ height: 6 }} />
+        {env && (
+          <span className={`sidenav-env env-${env.toLowerCase()}`}
+                title="the active account's environment (§44.9)">
+            {env === "LIVE" ? "LIVE" : env === "PAPER" ? "PAPER" : "DEMO"}
+          </span>
+        )}
+        <a href="/login" className="sidenav-avatar"
+           title={me?.display_name || me?.email || "sign in"}>
           {initial}
         </a>
       </nav>
@@ -136,6 +172,8 @@ export default function AppShell({
         {topbar !== undefined && <div className="analytics-bar">{topbar}</div>}
         <div className="shell-content">{children}</div>
       </div>
+
+      {settingsOpen && <SettingsModal onClose={() => setSettingsOpen(false)} />}
     </div>
   );
 }

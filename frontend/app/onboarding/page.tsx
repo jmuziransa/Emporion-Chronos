@@ -35,7 +35,7 @@ export default function OnboardingPage() {
   useEffect(() => {
     // already onboarded? straight to the terminal
     api.get("/api/accounts").then((rows) => {
-      if (rows.length) router.push("/");
+      if (rows.length) router.push("/trade");
     }).catch(() => {
       // not signed in yet — create the first account in one motion
     });
@@ -142,7 +142,7 @@ export default function OnboardingPage() {
 
         <button className="primary" style={{ width: "100%", padding: 10 }}
                 disabled={step < 1}
-                onClick={() => router.push("/")}>
+                onClick={() => router.push("/trade")}>
           Open the terminal →
         </button>
       </div>

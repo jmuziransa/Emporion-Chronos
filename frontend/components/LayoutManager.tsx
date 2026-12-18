@@ -9,7 +9,8 @@
 import { useCallback, useEffect, useState } from "react";
 
 export type TerminalLayout = {
-  rightTab: "positions" | "orders" | "journal" | "alerts";
+  rightTab: "positions" | "orders" | "journal" | "alerts"
+    | "pending" | "closed" | "history" | "balance" | "trades";
   leftOpen: boolean;
   timeframe: string;
   watch: string[];

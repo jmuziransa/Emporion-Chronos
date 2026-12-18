@@ -109,3 +109,13 @@ def get_quotes(symbols: str, user: User = Depends(get_current_user)) -> list[dic
         out.append({"symbol": symbol, "bid": bid, "ask": ask, "last": last,
                     "mid": mid, "ts_ms": t.get("ts_ms"), "stale": False})
     return out
+
+
+@router.get("/feeds")
+def list_feeds(user: User = Depends(get_current_user)) -> list[dict[str, Any]]:
+    """The streaming sources' own account of themselves (§50): which feeds
+    run, their state (live / degraded / stopped / error), tick counts, and
+    the note the terminal renders verbatim — no feed ever pretends."""
+    from ..feeds.registry import feed_status
+
+    return feed_status()

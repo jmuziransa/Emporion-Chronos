@@ -13,7 +13,7 @@ const SHELL_CACHE = "chronos-shell-v1";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(["/", "/kill"])),
+    caches.open(SHELL_CACHE).then((cache) => cache.addAll(["/trade", "/kill"])),
   );
   self.skipWaiting();
 });

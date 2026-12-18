@@ -81,10 +81,31 @@ async def lifespan(app: FastAPI):
     if getattr(settings, "bot_pool_enabled", True):
         pool_loop.start()
     app.state.bot_pool_loop = pool_loop
+
+    # §50's feeds: who calls ingest_raw. The demo ring runs by default
+    # (paper-first, §35.1); the MT5 bridge and a venue WebSocket feed
+    # are named by FEEDS and configured by FEED_WS_* (docs/feeds.md).
+    from .core.hotstore import get_hotstore
+    from .data.pipeline import IngestionPipeline
+    from .feeds import start_feeds, get_feed_registry
+    from .models.market import Instrument
+
+    feed_db = SessionLocal()
+    feed_pipeline = IngestionPipeline(
+        feed_db, get_hotstore(),
+        getattr(settings, "archive_root", "data"))
+    with SessionLocal() as probe_db:
+        feed_symbols = [row.symbol for row in
+                        probe_db.query(Instrument).limit(64).all()]
+    start_feeds(feed_pipeline, feed_symbols or ["EURUSD", "GBPUSD", "XAUUSD"])
+    app.state.feed_pipeline = feed_pipeline
+    app.state.feed_registry = get_feed_registry()
     yield
     loop.stop()
     copy_loop.stop()
     pool_loop.stop()
+    get_feed_registry().stop()
+    feed_db.close()
 
 
 def create_app() -> FastAPI:

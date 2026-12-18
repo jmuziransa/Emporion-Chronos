@@ -9,6 +9,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { api, stream } from "@/lib/api";
+import { useSettings } from "@/lib/settings";
 
 export function PositionsPanel({ accountId, refreshKey }: { accountId: number; refreshKey: number }) {
   const [rows, setRows] = useState<any[]>([]);
@@ -123,11 +124,23 @@ export function JournalPanel({ accountId }: { accountId: number }) {
 
 export function AlertFeed() {
   const [rows, setRows] = useState<any[]>([]);
+  const settings = useSettings();
   useEffect(() => {
     return stream("/api/alerts/stream", (payload) => {
       setRows((prev) => [payload, ...prev].slice(0, 100));
+      // the platform settings' "Push notifications": the browser's own
+      // notification surface, only when the user granted it
+      if (settings.platform.pushNotifications &&
+          typeof Notification !== "undefined" &&
+          Notification.permission === "granted") {
+        try {
+          new Notification(`Emporion — ${payload.kind ?? "alert"}`, {
+            body: String(payload.title ?? payload.detail ?? ""),
+          });
+        } catch { /* some browsers require a service worker; silent */ }
+      }
     });
-  }, []);
+  }, [settings.platform.pushNotifications]);
   if (!rows.length) return <div className="empty">no alerts — the feed is live</div>;
   return (
     <div>

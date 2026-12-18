@@ -62,3 +62,6 @@ assistance/market-trackers-data/
 # ~508 MB tree dominated by prebuilt Windows boost binaries — fallback
 # reference only, vendor-the-protocol rule (B5)
 assistance/mtapi/
+
+# crash dumps — never commit
+core
