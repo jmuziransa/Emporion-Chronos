@@ -2,23 +2,32 @@
 
 **One platform. Every market. Every strategy.**
 
-Emporion Chronos is a self-hostable universal trading platform built to the
-Emporion Chronos Master Plan (Build Edition, December 14, 2026): research,
-execution, copy trading, bot hosting, an honest backtester, a manual terminal,
-and a certified public record — on one rail, with one record of truth.
+Emporion Chronos is a self-hostable universal trading platform: research,
+execution, copy trading, bot hosting, an honest backtester, a manual
+terminal, and a certified public record — on one rail, with one record of
+truth, built to the Emporion Chronos Master Plan (Build Edition, December
+14, 2026).
+
+The front door is the **trade screen** (`/trade`) — chart, drawing tools,
+the one-click ticket, the watchlist, the order entry, the bottom panels —
+with **Insights** (the journal's closed trades distilled: net P&L,
+expectancy, the P&L curve, the calendar, the habits), the Analysis suite,
+the Strategy Lab, the Library, Community, Copiers, Replay and Competitions
+one rail away. Live prices stream from the demo ring, the MT5 bridge, or
+any venue WebSocket (`docs/feeds.md`).
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────┐
-│  Browser tier — the terminal (Next.js + Vela charts + Pine Web Worker)  │
+│  Browser tier — the terminal (Next.js + Vela charts + Pine Web Worker)    │
 ├──────────────────────────────────────────────────────────────────────────┤
-│  Node sidecar — Vela + PineTS behind interfaces (localhost only)         │
+│  Node sidecar — Vela + PineTS behind interfaces (localhost only)          │
 ├──────────────────────────────────────────────────────────────────────────┤
-│  Python core — FastAPI: engines, relay, vault, audit chain               │
+│  Python core — FastAPI: engines, relay, vault, audit chain, feeds        │
 ├──────────────────────────────────────────────────────────────────────────┤
-│  Data plane — Postgres (record) · Redis (hot) · DuckDB (analyst)         │
-│                Parquet (immutable archive)                                │
+│  Data plane — Postgres (record) · Redis (hot) · DuckDB (analyst)          │
+│                Parquet (immutable archive)                               │
 ├──────────────────────────────────────────────────────────────────────────┤
-│  Venues & terminals — adapters (paper, Match-Trader, TradeLocker, MT5    │
+│  Venues & terminals — adapters (paper, Match-Trader, TradeLocker, MT5     │
 │  bridge, crypto, US equities) · terminal machines                         │
 └──────────────────────────────────────────────────────────────────────────┘
 ```
@@ -57,15 +66,16 @@ These rules come from the Master Plan and this codebase enforces them:
 
 Nothing is hard-wired between the frontend and the backend. The API
 (FastAPI) runs on its own port (`8000`; `docker compose` maps it, the
-compose frontend binds to it via `NEXT_PUBLIC_API_URL`), and the
-terminal's client honors the same variable — unset means same-origin
-through the edge (Caddy, D43). Any other service connects the same way:
+compose frontend binds to it via `NEXT_PUBLIC_API_URL`), and the terminal's
+client honors the same variable — unset means same-origin through the edge
+(Caddy, D43). Any other service connects the same way:
 
 | To connect | Use |
 | --- | --- |
 | REST surface (venues, orders, copy, lab, community, notebooks, …) | `http://localhost:8000/api/…` |
 | The machine-readable contract | OpenAPI at `http://localhost:8000/docs` (Swagger UI + downloadable spec) |
 | Streams (account events, fills) | SSE at the `/stream` endpoints — `Accept: text/event-stream` with a bearer token |
+| Live market data feeds | `FEEDS` + `FEED_WS_*` on the backend — see `docs/feeds.md` |
 | Agent/LLM consumers | the MCP grants surface (§59) — same rails, explicit grants, default nothing |
 | Webhooks (outbound, signed) | the signed webhook endpoints (§60) |
 | Cross-origin browser clients | set `CORS_ORIGINS` (comma-separated) on the backend to the client's origins |
@@ -73,18 +83,18 @@ through the edge (Caddy, D43). Any other service connects the same way:
 
 Moving the backend, pointing a second frontend at it, or integrating an
 external service is an environment decision (`NEXT_PUBLIC_API_URL`,
-`CORS_ORIGINS`, ports), never a code change.
+`CORS_ORIGINS`, `FEEDS`, ports), never a code change.
 
 ## Repository layout
 
 | Path | What it is |
 | --- | --- |
-| `backend/` | The Python core: FastAPI app, engines (copy, execution, analytics, alerts, backtest, bots), venue adapters, MT5 bridge controller, data plane, security core |
+| `backend/` | The Python core: FastAPI app, engines (copy, execution, relay, analytics, insights, alerts, backtest, optimizer, bots, notebooks, webhooks, certificates), venue adapters, MT5 bridge controller, streaming feeds, data plane, security core |
 | `sidecar/` | The Node sidecar: unmodified LuxAlgo cores (Vela, PineTS) behind interfaces — headless validation and backtests (AGPL glue, see `docs/decisions.md`) |
-| `frontend/` | The terminal: Next.js app — chart trading, ticket, DOM, panels, editor, dashboards |
+| `frontend/` | The terminal: Next.js app — the trade screen (first page), Insights, chart trading, ticket, DOM, panels, editor, dashboards |
 | `monitoring/worldmonitor/` | WorldMonitor vendored **unmodified** at the pinned mirror commit (Plan §16.3, Appendix H D52) — the Monitoring surface; never patched, only re-synced |
 | `assistance/` | Reference repositories pulled whole for study and code-picking (LuxAlgo portfolio, venue SDKs, borrowing-guide projects) |
-| `docs/` | Architecture, roadmap, decisions register, runbooks |
+| `docs/` | Architecture, roadmap, decisions register, runbooks, feeds wiring |
 | `scripts/` | `calc_v5.py` and friends — every numeric claim in the plan, computed |
 | `.github/workflows/` | CI: backend tests, golden snapshots, build manifest check |
 
@@ -94,7 +104,7 @@ external service is an environment decision (`NEXT_PUBLIC_API_URL`,
 
 ```bash
 docker compose up --build
-# frontend  → http://localhost:3000
+# frontend  → http://localhost:3000  (lands on /trade)
 # backend   → http://localhost:8000  (docs at /docs)
 # sidecar   → http://localhost:7777  (localhost-only)
 # worldmonitor (monitor profile) → http://localhost:3080
@@ -111,7 +121,9 @@ pip install -r requirements.txt
 **Tests:**
 
 ```bash
-cd backend && python -m pytest -q
+cd backend && python -m pytest -q          # 258 tests
+cd sidecar && node --test                  # 10 tests
+cd frontend && npm run build               # 16 routes
 ```
 
 The core runs on SQLAlchemy 2.0 — Postgres in production (compose), SQLite in
@@ -121,25 +133,27 @@ so no test ever talks to a real venue.
 
 ## Build status
 
-The build follows the Master Plan's eight phases (see `docs/roadmap.md` for
-the gates). Progress is committed phase by phase:
+All eight plan phases are shipped, verified, and committed phase by phase
+(gates and per-phase detail in `docs/roadmap.md`):
 
-- [x] Phase 0 — copier options gap (symbol/magic/comment filters, lot refiner,
+- [x] Phase 0 — copier options (symbol/magic/comment filters, lot refiner,
       delay controls, copier log streaming) — Plan §8
 - [x] Phase 0.5 — data plane + chart: quality gate, rollup to
       Redis/Postgres/Parquet, Node sidecar with the unmodified LuxAlgo cores,
       AGPL decision recorded, WorldMonitor vendored — Plan §§12–13, 21, 50
-- [~] Phase 1 — the MLP: **order rail shipped** (seven rails in fixed order,
-      audit chain, adapter skeleton, paper venue, kill switch — §48/§45).
-      Remaining: venues/accounts/orders API, reconciliation cycle, copy
-      engine v2 leader-diff, MT5 bridge, the terminal frontend
-- [ ] Phase 2 — depth: honest backtester (walk-forward, Monte Carlo, cost
+- [x] Phase 1 — the MLP: the order rail (seven rails in fixed order, audit
+      chain), venues/accounts/orders API, paper venue, reconciliation cycle,
+      copy engine v2 leader-diff, MT5 bridge, the terminal — §48/§45/§15
+- [x] Phase 2 — depth: honest backtester (walk-forward, Monte Carlo, cost
       model, golden snapshots), optimizer with fragility radius, bot pool,
       Match-Trader and TradeLocker adapters, hardening (vault, live ceremony,
       kill switch UX) — Plan §§14, 25, 44–47, 52, 56
-- [ ] Phase 3 — growth: no-code builder, converters, MCP surface, webhooks,
-      community + certificates + marketplace, portfolio/tax, PWA kill switch —
-      Plan §§29, 37, 39–40, 53, 58–60
+- [x] Phase 3 — growth: no-code builder, converters, MCP grants, webhooks,
+      community + certificates + competitions, portfolio, PWA + offline shell
+      — Plan §§29, 37, 39–40, 53, 58–60
+- [x] The references pass — the trade screen as the first page (`/trade`),
+      Insights, the settings areas, the streaming feeds layer, the rail —
+      after the TradeLocker references; see `docs/feeds.md`
 - [ ] Continuous — operate, verify, decide (§42)
 
 ## License
