@@ -81,12 +81,16 @@ def plan_leg(db: Session, *, group: CopyGroup, leg: CopyLeg, trade: Mapping[str,
                      payload={"requested": lots, "capped": leg.max_lot_ceiling})
         lots = leg.max_lot_ceiling
 
-    # degenerate: sub-minimum volume at this venue (§49.11's honest counsel)
+    # degenerate: sub-minimum volume at this venue (§49.11's honest counsel).
+    # The refiner rounds up to min_lots (§8.2), but the ceiling above can cap
+    # below it again — the final word is the honest skip, never a sub-minimum
+    # order sent to a venue that will only reject it.
     min_lot = float((leg.sizing_profile or {}).get("lot_refiner", {}).get("min_lots", 0) or 0)
-    if lots <= 0:
+    if lots <= 0 or (min_lot > 0 and lots < min_lot):
         log_decision(db, group_id=group.id, leg_id=leg.id, level="skip",
                      event="skipped", reason="computed volume below venue minimum",
-                     payload={"computed_lots": sized["lots"]})
+                     payload={"computed_lots": sized["lots"], "final_lots": lots,
+                              "venue_minimum": min_lot})
         return PlanResult("skipped", "computed volume below venue minimum")
 
     intent_payload = {

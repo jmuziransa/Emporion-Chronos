@@ -77,7 +77,6 @@ class Optimizer:
         the neighborhood holds. Walk outward from the best param until the
         score falls below the floor."""
         best = results[0]
-        ordered = [r["params"][key] for r in results if r["params"] == best["params"]]
         best_value = best["params"][key]
         # the grid's step for this dimension (from any neighboring candidate)
         values = sorted({r["params"][key] for r in results})

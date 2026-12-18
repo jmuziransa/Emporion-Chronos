@@ -308,7 +308,6 @@ class Relay:
     def _journal_auto_feed(self, order: Order, fill: Fill) -> None:
         """§17.1: the journal is fed live from our own performance — a fill
         lands and the entry writes in the same motion (the 5-second gate)."""
-        instrument = self.db.get(Order, order.id)
         entry = JournalEntry(
             account_id=order.account_id, source="auto",
             fill_ids=str(fill.id), instrument=order.instrument,

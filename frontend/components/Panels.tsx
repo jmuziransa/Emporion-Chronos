@@ -126,7 +126,7 @@ export function AlertFeed() {
   const [rows, setRows] = useState<any[]>([]);
   const settings = useSettings();
   useEffect(() => {
-    return stream("/api/alerts/stream", (payload) => {
+    return stream("/api/news/alerts/stream", (payload) => {
       setRows((prev) => [payload, ...prev].slice(0, 100));
       // the platform settings' "Push notifications": the browser's own
       // notification surface, only when the user granted it
@@ -145,10 +145,14 @@ export function AlertFeed() {
   return (
     <div>
       {rows.map((a, i) => (
-        <div key={i} className={`alert-item ${a.classification ?? ""}`}>
-          <span className="kind">{a.kind ?? "alert"}</span>
-          <span className="dim"> {a.title ?? a.name ?? ""}</span>
-          {a.detail && <div className="faint" style={{ marginTop: 2 }}>{a.detail}</div>}
+        <div key={a.delivery_id ?? i}
+             className={`alert-item ${a.classification ?? ""}`}>
+          <span className="kind">{a.classification ?? "alert"}</span>
+          <span className="dim"> {a.subject ?? a.title ?? ""}</span>
+          {a.message && <div className="faint" style={{ marginTop: 2 }}>{a.message}</div>}
+          {a.deep_link && <div style={{ marginTop: 2 }}>
+            <a href={a.deep_link} className="dim" style={{ fontSize: 11 }}>open →</a>
+          </div>}
         </div>
       ))}
     </div>

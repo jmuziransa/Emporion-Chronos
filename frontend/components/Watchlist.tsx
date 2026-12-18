@@ -95,7 +95,7 @@ export default function Watchlist({
     if (onlyFavorites) rows = rows.filter((s) => favorites.includes(s));
     if (search.trim()) {
       const q = search.trim().toUpperCase();
-      rows = watch.filter((s) => s.includes(q));
+      rows = rows.filter((s) => s.includes(q));
     }
     return rows;
   }, [watch, favorites, onlyFavorites, search]);
@@ -123,13 +123,18 @@ export default function Watchlist({
             <span className="sym">{sym}</span>
             {q?.stale ? (
               <span className="stale">—</span>
-            ) : (
-              <span className="mono" style={{ fontSize: 11, display: "flex", gap: 6 }}>
-                <span className="down">{q.bid != null ? q.bid.toFixed(5) : "—"}</span>
-                <span className="up">{q.ask != null ? q.ask.toFixed(5) : "—"}</span>
-                <span className="faint">{spread != null ? spread.toFixed(5) : "—"}</span>
-              </span>
-            )}
+            ) : (() => {
+              // market convention digits: indices/metals · JPY-class · forex
+              const a = q.bid != null ? Math.abs(q.bid) : 0;
+              const d = a >= 500 ? 2 : a >= 20 ? 3 : 5;
+              return (
+                <span className="mono" style={{ fontSize: 11, display: "flex", gap: 6 }}>
+                  <span className="down">{q.bid != null ? q.bid.toFixed(d) : "—"}</span>
+                  <span className="up">{q.ask != null ? q.ask.toFixed(d) : "—"}</span>
+                  <span className="faint">{spread != null ? spread.toFixed(d) : "—"}</span>
+                </span>
+              );
+            })()}
             <span title="favorite"
                   style={{ cursor: "pointer", padding: "0 2px",
                            color: favorites.includes(sym) ? "var(--warn)" : "var(--text-faint)" }}

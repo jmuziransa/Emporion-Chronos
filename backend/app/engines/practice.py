@@ -298,7 +298,6 @@ class ChallengeEngine:
         """The verdict at the profile's own criteria — pass, fail, or
         still running, with the reason stated."""
         gauges = self.gauges(db, challenge)
-        rules = challenge.rules
         verdict = "running"
         reason = None
         if gauges["max_drawdown_pct"] >= gauges["drawdown_limit_pct"]:

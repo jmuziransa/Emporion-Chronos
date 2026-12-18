@@ -14,6 +14,8 @@ import logging
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from .backtest import SimBar
+
 from ..core.events import get_bus
 from ..core.hotstore import HotStore
 from ..engines.relay.relay import build_intent

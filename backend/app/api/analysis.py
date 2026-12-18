@@ -22,7 +22,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
-from ..engines.analysis import SCREENER_BUDGET_MS, overview, screener
+from ..engines.analysis import overview, screener
 from ..models.identity import User
 from ..models.market import Instrument
 from .deps import get_current_user
@@ -153,9 +153,6 @@ def dom(symbol: str, user: User = Depends(get_current_user),
         Instrument.symbol == symbol)).first()
     if instrument is None:
         raise HTTPException(404, "unknown symbol")
-    from ..venues import get_adapter_registry
-
-    registry = get_adapter_registry()
     # the symbol's venue capability drives availability; today no venue in
     # the catalog feeds DOM, so the answer is honest and negative
     capability = "depth_stream"

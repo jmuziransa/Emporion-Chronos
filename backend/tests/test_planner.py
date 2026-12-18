@@ -131,3 +131,22 @@ def test_plan_group_fans_out_to_all_active_legs(db, user, accounts, group):
     results = plan_group(db, group=group, trade=dict(LEADER_TRADE))
     assert len(results) == 2
     assert all(r.state == "applied" for r in results)
+
+
+def test_planner_skips_when_ceiling_drops_volume_below_venue_minimum(db, group):
+    """§49.11's honest counsel, enforced after the ceiling: the refiner
+    rounds up to min_lots, the ceiling can cap below it again, and the
+    final word is the skip — an under-minimum order never goes out."""
+    leg = group.legs[0]
+    leg.sizing_profile = {"mode": "multiplier", "multiplier": 1.0, "fixed_lots": 0.1,
+                          "risk_pct": 1.0,
+                          "lot_refiner": {"min_lots": 0.10, "max_lots": 1.0}}
+    leg.max_lot_ceiling = 0.05     # below the venue minimum
+    db.commit()
+    result = plan_leg(db, group=group, leg=leg, trade=dict(LEADER_TRADE))
+    assert result.state == "skipped"
+    assert result.reason == "computed volume below venue minimum"
+    log = db.query(CopierLog).filter(CopierLog.leg_id == leg.id).order_by(
+        CopierLog.id.desc()).first()
+    assert log.payload["venue_minimum"] == 0.10
+    assert log.payload["final_lots"] == 0.05

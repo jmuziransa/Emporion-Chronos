@@ -16,7 +16,7 @@ rot (§37.7)."""
 from __future__ import annotations
 
 import math
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from sqlalchemy import select
@@ -247,7 +247,7 @@ def _author_record_weight(db: Session, author_id: int) -> tuple[float, str]:
     risk score's band, never the raw return. New authors with no live
     record rank on their paper-trading certificate until a live record
     exists (Appendix H D11) — no newcomer boost, no decay on this term."""
-    best_band, best_score = None, None
+    best_band = None
     for account in db.scalars(select(Account).where(
             Account.user_id == author_id)).all():
         certificate = _certify_account(db, account)
@@ -256,10 +256,10 @@ def _author_record_weight(db: Session, author_id: int) -> tuple[float, str]:
         if account.environment == "paper":
             # a paper certificate only ranks until a live record exists
             if best_band is None:
-                best_band, best_score = certificate["band"], certificate["composite_score"]
+                best_band = certificate["band"]
             continue
         if best_band is None or BAND_WEIGHT[certificate["band"]] > BAND_WEIGHT.get(best_band, 0):
-            best_band, best_score = certificate["band"], certificate["composite_score"]
+            best_band = certificate["band"]
     if best_band is None:
         return 0.0, "no certified record"
     return BAND_WEIGHT[best_band], best_band

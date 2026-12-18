@@ -18,11 +18,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
-from ..engines.certificates import (build_certificate, composite_risk_score,
-                                    purchase_split, verify_certificate)
+from ..engines.certificates import (build_certificate, purchase_split,
+                                    verify_certificate)
 from ..engines.portfolio import fifo_tax_report, portfolio_view
 from ..engines.strategy_builder import emit_mql5, emit_pine, spec_from_any
-from ..engines.webhooks import WebhookDispatcher, sign_payload, build_payload
+from ..engines.webhooks import WebhookDispatcher
 from ..models.community import AgentGrant, Purchase, StrategyListing, WebhookEndpoint
 from ..models.identity import User
 from ..models.journal import JournalEntry

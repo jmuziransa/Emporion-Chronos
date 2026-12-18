@@ -21,7 +21,6 @@ from ..core.db import get_db
 from ..core.vault import VaultError, get_vault
 from ..models.hardening import CeremonyRecord
 from ..models.identity import User
-from ..models.trading import Account
 from .deps import get_current_user
 from .trading import _own_account
 

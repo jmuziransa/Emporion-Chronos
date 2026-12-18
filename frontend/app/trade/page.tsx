@@ -148,8 +148,9 @@ export default function TradePage() {
     loadPanels();
     loadFeeds();
     const t = setInterval(() => { loadBars(); loadQuote(); }, 5000);
+    const p = setInterval(loadPanels, 5000);
     const f = setInterval(loadFeeds, 15000);
-    return () => { clearInterval(t); clearInterval(f); };
+    return () => { clearInterval(t); clearInterval(p); clearInterval(f); };
   }, [ready, loadBars, loadQuote, loadPanels, loadFeeds]);
 
   useEffect(() => { loadPanels(); }, [refreshKey, loadPanels]);

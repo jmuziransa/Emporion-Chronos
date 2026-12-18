@@ -121,7 +121,7 @@ class Backtester:
         half_spread = self.costs.spread_ticks * self.costs.tick_size / 2.0
 
         for i in range(1, len(bars)):
-            prev, nxt = bars[i - 1], bars[i]
+            nxt = bars[i]
 
             # (1) the fill for the signal computed on prev's close lands at
             # nxt's open — worse by slippage in the order's direction

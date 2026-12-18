@@ -132,7 +132,10 @@ export default function ChartCanvas({
   }, []);
 
   const digits = useCallback((p: number) => {
-    const d = s.precision === "auto" ? (Math.abs(p) >= 500 ? 2 : 5) : s.precision;
+    const a = Math.abs(p);
+    const d = s.precision === "auto"
+      ? (a >= 500 ? 2 : a >= 20 ? 3 : 5)   // indices/metals · JPY-class · forex
+      : s.precision;
     return p.toFixed(d);
   }, [s.precision]);
 
@@ -451,7 +454,7 @@ export default function ChartCanvas({
     // close") — the next bar's open is the last bar's time + one frame
     if (s.countdown) {
       const tf = TF_SECONDS[timeframe] ?? 60;
-      const nextOpen = (last.time + tf) * 1000;
+      const nextOpen = last.time + tf * 1000;   // bar time is ms
       const remain = Math.max(0, nextOpen - now);
       const mm = Math.floor(remain / 60000);
       const ss = Math.floor((remain % 60000) / 1000);
