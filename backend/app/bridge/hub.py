@@ -20,7 +20,6 @@ import logging
 import threading
 import uuid
 from typing import Any
-from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 

@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from ..core.db import get_db
 from ..models.copying import CopyGroup, CopyLeg
 from ..models.identity import User
+from ..models.trading import Account
 from .deps import get_current_user
 
 router = APIRouter(prefix="/api/copiers", tags=["copiers"])
@@ -53,6 +54,17 @@ class GroupCreate(BaseModel):
     label: str | None = None
 
 
+def _own_account(db: Session, user: User, account_id: int) -> Account:
+    """An account the caller owns. Copy groups are made of accounts, and an
+    unchecked account id here was a cross-tenant door: user A could name user
+    B's leader, read their positions through the engine's decisions, and — if
+    B had ever attested copying — trade B's follower account."""
+    account = db.get(Account, account_id)
+    if account is None or account.user_id != user.id:
+        raise HTTPException(404, "account not found")
+    return account
+
+
 def _own_group(db: Session, user: User, group_id: int) -> CopyGroup:
     group = db.get(CopyGroup, group_id)
     if group is None or group.owner_id != user.id:
@@ -63,6 +75,16 @@ def _own_group(db: Session, user: User, group_id: int) -> CopyGroup:
 @router.post("/groups", status_code=201)
 def create_group(body: GroupCreate, user: User = Depends(get_current_user),
                  db: Session = Depends(get_db)) -> dict:
+    # both ends of the group must belong to the caller (§46: a copy group is
+    # the owner's own capital on both sides)
+    _own_account(db, user, body.leader_account_id)
+    _own_account(db, user, body.follower_account_id)
+    if body.leader_account_id == body.follower_account_id:
+        raise HTTPException(422, detail={
+            "rail": "copy_group",
+            "reason": "an account cannot copy itself",
+            "remedy": "pick a different follower account",
+        })
     group = CopyGroup(owner_id=user.id, name=body.name, leader_account_id=body.leader_account_id)
     db.add(group)
     db.flush()

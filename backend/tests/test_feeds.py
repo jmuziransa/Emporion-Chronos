@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import time
 
-import pytest
 
 from app.feeds.demo import DemoFeed
 from app.feeds.ws import WsFeed, _parse_map

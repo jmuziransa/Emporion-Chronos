@@ -17,7 +17,7 @@ from ..core.db import get_db
 from ..engines.social import (discovery, feed, leaderboard, moderate,
                               post_message, profile, room_messages, score_idea)
 from ..models.identity import User
-from ..models.social import (ChatMembership, ChatMessage, ChatRoom, Idea,
+from ..models.social import (ChatMembership, ChatRoom, Idea,
                              IdeaEngagement, IdeaOutcome, TraderProfile)
 from .deps import get_current_user
 

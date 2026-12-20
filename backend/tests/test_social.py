@@ -9,7 +9,7 @@ from datetime import timedelta
 import pytest
 from fastapi.testclient import TestClient
 
-from app.engines.social import feed, leaderboard, score_idea
+from app.engines.social import score_idea
 from app.main import app
 from app.models.trading import Venue
 
@@ -121,7 +121,6 @@ def test_profile_aggregates_from_the_ledger(client, auth, db, user, paper, trade
 def idea_bars(db, paper):
     """EURUSD bars after a known publish moment: the price dips into the
     entry zone, then trades through the target."""
-    from datetime import datetime, timezone
 
     from app.data.registry import InstrumentRegistry
     from app.models.trading import Venue
@@ -138,7 +137,6 @@ def idea_bars(db, paper):
 def test_idea_outcome_is_platform_scored(client, auth, db, user, idea_bars):
     from datetime import datetime, timezone
 
-    from app.data.rollup import ClosedBar
     from app.models.market import Bar
 
     published = datetime(2026, 10, 5, 9, 0, tzinfo=timezone.utc)

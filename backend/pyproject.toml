@@ -1,0 +1,18 @@
+# Lint configuration for the Python core. CI runs the same selection, so a
+# clean checkout and a clean CI run mean the same thing.
+#
+# Deliberately narrow: `E9` (syntax-level errors) and `F` (pyflakes —
+# undefined names, unused imports, f-strings that lost their placeholders).
+# Style is not policed; a rule that fires on the framework's own idioms
+# (B008's `Depends` defaults) teaches people to ignore the linter.
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+extend-exclude = ["data", "mql"]
+
+[tool.ruff.lint]
+select = ["E9", "F"]
+
+[tool.ruff.lint.per-file-ignores]
+# `__all__` is the re-export list; E402 is for the env-before-import test file
+"tests/conftest.py" = ["E402"]

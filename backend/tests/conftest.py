@@ -13,6 +13,13 @@ os.environ.setdefault("EMPORION_SECRET_KEY", "test-secret-must-be-32-bytes-long-
 os.environ.setdefault("EMPORION_REDIS_URL", "")
 os.environ.setdefault("EMPORION_VAULT_KEY",
                              "uZEvJHGWbM6VnPB6Z2RscT9_LjKVC5mMCJbEpFq3sW4=")
+# the suite owns its own fixtures: the app-level bootstrap would insert the
+# venues each test already creates (and the paper venue is the one every
+# fixture needs to control). `tests/test_bootstrap.py` exercises it directly.
+os.environ.setdefault("EMPORION_BOOTSTRAP_CORE_RECORDS", "false")
+# the ceremony's 24-hour cooling delay is real behaviour, tested with the
+# delay configured to zero (the flow is identical; only the clock differs)
+os.environ.setdefault("EMPORION_LIVE_CEREMONY_COOLING_S", "0")
 
 _TMP_DB = tempfile.mkdtemp(prefix="emporion-test-")
 os.environ["EMPORION_DATABASE_URL"] = f"sqlite:///{_TMP_DB}/test.db"

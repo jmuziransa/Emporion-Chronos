@@ -9,7 +9,7 @@ record's row gains a revision number and the archive upserts by
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
 

@@ -1,13 +1,11 @@
 """Phase 0.5 tests — the data plane (§50) and the Phase 0.5 gate: a closed
 bar reaches Redis, Postgres, and Parquet within one rollup tick (§42.5)."""
 
-import time
 from datetime import datetime, timezone
 
 import pytest
 
-from app.data import (Federation, IngestionPipeline, ParquetArchive,
-                      QualityGate, QualityState, bar_start_ms)
+from app.data import (Federation, IngestionPipeline, QualityGate, QualityState, bar_start_ms)
 from app.data.grammar import GRAMMAR_VERSION, make_tick
 from app.models.market import Bar, BarCatalog, Instrument, QuarantinedTick
 

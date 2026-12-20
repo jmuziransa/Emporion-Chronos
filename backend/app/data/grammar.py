@@ -8,7 +8,7 @@ as if the venue said it."""
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 GRAMMAR_VERSION = 1

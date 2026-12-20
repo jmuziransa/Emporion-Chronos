@@ -2,10 +2,25 @@
 §12.2 and decision B3. Postgres is the source of record; nothing else owns a
 transactional truth. Fills and bars are the fast growers and get monthly RANGE
 partitioning in the Postgres deployment (§28.2); nothing is ever deleted
-(D28)."""
+(D28).
+
+**Concurrency rules this module enforces** (they were learned the hard way —
+the "database is locked" / `PendingRollbackError` class of failure):
+
+- SQLite gets WAL *and* a busy timeout. WAL alone lets readers through while
+  a writer holds the transaction; without `busy_timeout` the next writer fails
+  immediately instead of waiting its turn.
+- `pool_pre_ping` on every engine: a Postgres connection that died while the
+  process slept is replaced, not handed out.
+- Sessions are short-lived and never shared across threads. Background loops
+  open their own session per tick (`session_scope`), which is why the feed
+  pump, the reconciler, the copy engine and the bot pool can write at the same
+  time without corrupting each other's transaction state.
+"""
 
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Iterator
 
 from sqlalchemy import create_engine, event
@@ -22,14 +37,20 @@ def _make_engine():
     settings = get_settings()
     url = settings.database_url
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
-    eng = create_engine(url, connect_args=connect_args, future=True)
+    eng = create_engine(url, connect_args=connect_args, future=True,
+                        pool_pre_ping=True)
     if url.startswith("sqlite"):
-        # WAL keeps concurrent readers working while a writer holds the tx
+        busy_ms = int(settings.sqlite_busy_timeout_ms)
+
+        # WAL keeps concurrent readers working while a writer holds the tx;
+        # busy_timeout makes a second writer WAIT instead of raising.
         @event.listens_for(eng, "connect")
         def _sqlite_pragma(dbapi_conn, _record):
             cursor = dbapi_conn.cursor()
             cursor.execute("PRAGMA journal_mode=WAL")
             cursor.execute("PRAGMA foreign_keys=ON")
+            cursor.execute(f"PRAGMA busy_timeout={busy_ms}")
+            cursor.execute("PRAGMA synchronous=NORMAL")
             cursor.close()
     return eng
 
@@ -47,8 +68,31 @@ def get_db() -> Iterator[Session]:
         db.close()
 
 
+@contextlib.contextmanager
+def session_scope() -> Iterator[Session]:
+    """A short-lived session for background threads.
+
+    One per tick, always closed, rolled back on any exception so a failed
+    cycle can never poison the next one with a `PendingRollbackError`.
+    """
+    db = SessionLocal()
+    try:
+        yield db
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+
+
 def init_db() -> None:
-    """Create all tables (dev/tests). Production uses the migration runner."""
+    """Create all tables (dev/tests). Production runs the migration runner.
+
+    `create_all` is additive by nature: new *tables* appear on an existing
+    deployment, which is why every recent model change here is a new table
+    rather than a new column on a populated one.
+    """
     from .. import models  # noqa: F401  (register every table on the Base)
 
     Base.metadata.create_all(bind=engine)

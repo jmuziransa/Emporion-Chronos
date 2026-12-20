@@ -22,7 +22,6 @@ said, the platform obeys, the record shows it"."""
 from __future__ import annotations
 
 import logging
-from datetime import datetime, timezone
 from typing import Any
 
 from sqlalchemy import select
@@ -30,7 +29,7 @@ from sqlalchemy.orm import Session
 
 from ..core.events import get_bus
 from ..models.identity import utcnow
-from ..models.trading import Account, Position, ReconciliationEvent, Venue
+from ..models.trading import Account, Position, ReconciliationEvent
 from ..runtime import Runtime
 from ..engines.relay.audit import AuditChain
 
@@ -71,6 +70,21 @@ class ReconciliationEngine:
     def reconcile_account(self, db: Session, account: Account) -> dict[str, Any]:
         adapter = self.runtime.adapter_for(db, account)
         truth = adapter.venue_truth()
+        # Guard: an adapter that has not been hydrated yet knows nothing about
+        # the book, and "the venue says flat" would close every open position
+        # on the next restart (the paper venue's state is now hydrated from the
+        # record, so this is the belt to that suspenders). A simulated venue
+        # reporting no positions while the platform holds some is a hydration
+        # gap, not a flat account.
+        if (truth.get("truth_label") == "simulated"
+                and not truth.get("positions")
+                and not getattr(adapter, "hydrated", True)):
+            logger.warning("reconciliation skipped for account %s: the %s adapter is "
+                           "not hydrated yet", account.id, getattr(adapter, "venue_slug", "?"))
+            return {"account_id": account.id, "disagree": False, "divergences": [],
+                    "positions_corrected": 0, "positions_closed": 0,
+                    "venue_label": truth.get("truth_label", "simulated"),
+                    "skipped": "adapter not hydrated"}
         venue_label = truth.get("truth_label", "inferred")
         venue_positions = {str(p["instrument"]): p for p in truth.get("positions", [])}
         platform_positions = {

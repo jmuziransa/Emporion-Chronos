@@ -31,7 +31,7 @@ from ..models.identity import utcnow
 from ..models.journal import JournalEntry
 from ..models.market import Bar, Instrument
 from ..models.practice import ReplaySession
-from ..models.trading import Account, Fill, Order, Position, Venue
+from ..models.trading import Account, Order, Venue
 from ..runtime import Runtime
 
 logger = logging.getLogger(__name__)

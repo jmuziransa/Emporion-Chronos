@@ -104,7 +104,8 @@ def test_planner_inverse_direction_flips_side(db, group):
                    "comments": {"allow": [], "deny": []}, "direction": "inverse"}
     db.commit()
     plan_leg(db, group=group, leg=leg, trade=dict(LEADER_TRADE))
-    row = db.query(DeferredIntent).filter(DeferredIntent.leg_id != None).first()  # noqa: E711
+    row = db.query(DeferredIntent).filter(DeferredIntent.leg_id.isnot(None)).first()
+    assert row is None                       # no delay configured: applied now
     # applied now (no delay) — check the copy event payload
     from app.models.copying import CopyEvent
 

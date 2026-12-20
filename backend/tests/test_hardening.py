@@ -117,12 +117,14 @@ def test_ceremony_is_not_a_click_through(client, auth, db, account):
     assert db.query(CeremonyRecord).count() == 0
 
 
+CHECKLIST = {"attestations_reviewed": True, "rails_reviewed": True,
+             "kill_switch_tested": True, "costs_understood": True,
+             "live_consequences_acknowledged": True}
+
+
 def test_ceremony_grants_live_permitted_on_the_chain(client, auth, db, account):
-    resp = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth, json={
-        "attestations_reviewed": True, "rails_reviewed": True,
-        "kill_switch_tested": True, "costs_understood": True,
-        "live_consequences_acknowledged": True,
-    })
+    resp = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                       json={**CHECKLIST, "phrase": f"TRADE LIVE {account.label.upper()}"})
     assert resp.status_code == 200 and resp.json()["passed"] is True
 
     from app.models.trading import Account as _A
@@ -142,13 +144,92 @@ def test_ceremony_grants_live_permitted_on_the_chain(client, auth, db, account):
 def test_ceremony_requires_the_attestation_first(client, auth, db, account):
     account.api_enabled = False
     db.commit()
-    resp = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth, json={
-        "attestations_reviewed": True, "rails_reviewed": True,
-        "kill_switch_tested": True, "costs_understood": True,
-        "live_consequences_acknowledged": True,
-    })
+    resp = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                       json={**CHECKLIST, "phrase": f"TRADE LIVE {account.label.upper()}"})
     assert resp.json()["passed"] is False
     assert "attestations" in resp.json()["missing"]
+
+
+def test_ceremony_requires_the_typed_phrase(client, auth, db, account):
+    """§23.3: the acknowledgment is transcribed, not clicked."""
+    resp = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                       json={**CHECKLIST, "phrase": "yes i agree"})
+    body = resp.json()
+    assert body["passed"] is False and body["missing"] == ["phrase"]
+    assert body["expected_phrase"] == "TRADE LIVE HARD"
+    db.expire_all()
+    assert db.get(type(account), account.id).live_permitted is not True
+
+
+def test_ceremony_holds_through_the_cooling_delay(client, auth, db, account, monkeypatch):
+    """§23.3: the 24-hour delay is real — request, then confirm too early."""
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "live_ceremony_cooling_s", 6 * 3600)
+    resp = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                       json={**CHECKLIST, "phrase": f"TRADE LIVE {account.label.upper()}"})
+    body = resp.json()
+    assert body["pending"] is True and body["granted"] is False
+    assert body["grants_at"]
+
+    db.expire_all()
+    assert db.get(type(account), account.id).live_permitted is not True
+
+    early = client.post(f"/api/accounts/{account.id}/live-ceremony/confirm",
+                        headers=auth, json={})
+    assert early.status_code == 425                       # Too Early, literally
+    assert early.json()["detail"]["rail"] == "ceremony"
+
+    # rewind the pending request so the delay has elapsed, then confirm
+    record = db.query(CeremonyRecord).order_by(CeremonyRecord.id.desc()).first()
+    record.checklist = {**record.checklist,
+                        "requested_at": "2020-01-01T00:00:00+00:00"}
+    db.commit()
+    late = client.post(f"/api/accounts/{account.id}/live-ceremony/confirm",
+                       headers=auth, json={})
+    assert late.status_code == 200 and late.json()["passed"] is True
+    db.expire_all()
+    assert db.get(type(account), account.id).live_permitted is True
+
+
+def test_ceremony_requires_the_second_factor_when_enrolled(client, auth, db, user, account):
+    """§23.1/§23.3: 2FA is a step-up on the ceremony, not a login-only nicety."""
+    from app.core import totp
+
+    user.totp_secret = totp.generate_secret()
+    db.commit()
+
+    resp = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                       json={**CHECKLIST, "phrase": f"TRADE LIVE {account.label.upper()}"})
+    assert resp.json()["missing"] == ["totp_code"]
+
+    wrong = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                        json={**CHECKLIST, "totp_code": "000000",
+                              "phrase": f"TRADE LIVE {account.label.upper()}"})
+    assert wrong.json()["missing"] == ["totp_code"]
+
+    good = client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                       json={**CHECKLIST, "totp_code": totp.code_at(user.totp_secret),
+                             "phrase": f"TRADE LIVE {account.label.upper()}"})
+    assert good.json()["passed"] is True
+
+
+def test_live_authorization_decays(db, account):
+    """§23.3: 180 days after the ceremony the permission is re-earned."""
+    from datetime import datetime, timedelta, timezone
+
+    from app.api.hardening import decay_live_authorization
+
+    account.live_permitted = True
+    db.add(CeremonyRecord(account_id=account.id, user_id=account.user_id,
+                          checklist={"phrase_ok": True}, passed=True,
+                          ts=datetime.now(timezone.utc) - timedelta(days=200)))
+    db.commit()
+
+    decay_live_authorization(db, account)
+    db.commit()
+    db.refresh(account)
+    assert account.live_permitted is False
 
 
 # -- §56: terminal token rotation --------------------------------------------------

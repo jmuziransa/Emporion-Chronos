@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -22,7 +23,7 @@ from ..core.db import get_db
 from ..core.hotstore import get_hotstore
 from ..models.identity import User
 from ..models.market import Bar, Instrument
-from .deps import get_current_user
+from .deps import get_current_user, require_operator
 
 router = APIRouter(prefix="/api/market", tags=["market"])
 
@@ -119,3 +120,51 @@ def list_feeds(user: User = Depends(get_current_user)) -> list[dict[str, Any]]:
     from ..feeds.registry import feed_status
 
     return feed_status()
+
+
+class InstrumentProposal(BaseModel):
+    """§50.7: a venue proposes an instrument with its metadata; the registry
+    validates the shape before anything is ingested."""
+    symbol: str = Field(min_length=2, max_length=32)
+    venue: str = "paper"
+    native_symbol: str | None = None
+    kind: str = "forex"
+    units_per_lot: float = Field(default=100_000.0, gt=0)
+    lot_step: float = Field(default=0.01, gt=0)
+    min_volume: float = Field(default=0.01, gt=0)
+    max_volume: float = Field(default=100.0, gt=0)
+    price_precision: int = Field(default=5, ge=0, le=8)
+    session: dict | None = None
+
+
+@router.post("/instruments", status_code=201)
+def propose_instrument(body: InstrumentProposal,
+                       user: User = Depends(require_operator),
+                       db: Session = Depends(get_db)) -> dict[str, Any]:
+    """Add an instrument to the registry (operator-only).
+
+    A fresh install ships a small core set from the bootstrap; this is the
+    door for everything else, and the door the registry's validation was
+    written for. A proposal the registry rejects comes back with the reason
+    (a symbol without a lot step is refused, never guessed at).
+    """
+    from ..data.registry import InstrumentRegistry
+    from ..models.trading import Venue
+
+    venue = db.scalars(select(Venue).where(Venue.slug == body.venue)).first()
+    if venue is None:
+        raise HTTPException(422, f"unknown venue {body.venue!r} — connect it first")
+    registry = InstrumentRegistry(db)
+    meta = body.model_dump(exclude={"symbol", "venue", "native_symbol"})
+    row, problem = registry.propose(
+        venue_id=venue.id, native_symbol=body.native_symbol or body.symbol,
+        symbol=body.symbol, **meta)
+    if row is None:
+        raise HTTPException(422, detail={
+            "rail": "registry", "reason": problem,
+            "remedy": "the registry rejects a shape it cannot verify (§50.7)",
+        })
+    db.commit()
+    return {"id": row.id, "symbol": row.symbol, "venue": body.venue,
+            "native_symbol": row.native_symbol, "kind": row.kind,
+            "lot_step": row.lot_step, "units_per_lot": row.units_per_lot}

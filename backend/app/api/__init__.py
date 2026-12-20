@@ -21,6 +21,8 @@ from .social import router as social_router
 from .library import router as library_router
 from .strategies import router as strategies_router
 
-__all__ = ["auth_router", "copiers_router", "copier_logs_router", "alerts_router",
-           "monitor_router", "trading_router", "fleet_router", "market_router",
-           "bots_router", "hardening_router", "community_router", "strategies_router"]
+__all__ = ["alerts_router", "analysis_router", "auth_router", "bots_router",
+           "community_router", "copier_logs_router", "copiers_router", "fleet_router",
+           "hardening_router", "library_router", "market_router", "monitor_router",
+           "practice_router", "replay_router", "social_router", "strategies_router",
+           "trading_router"]

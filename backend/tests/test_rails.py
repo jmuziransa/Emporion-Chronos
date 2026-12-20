@@ -1,10 +1,9 @@
 """The order rail's contract tests (Plan §48.2/§48.9): the seven checks in
 fixed order, exits always allowed, the rejection catalog's remedies."""
 
-import pytest
 
 from app.engines.relay.rails import (RAIL_ORDER, REJECTION_CATALOG,
-                                     RailRejection, is_exit, run_rails)
+                                     is_exit, run_rails)
 
 BASE = {
     "rails": {"allowlist": [], "max_open_positions": 5,

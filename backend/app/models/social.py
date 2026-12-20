@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Index,
+from sqlalchemy import (JSON, Boolean, DateTime, ForeignKey, Index,
                         Integer, String, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column
 

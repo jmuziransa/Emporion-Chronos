@@ -6,7 +6,7 @@ import time
 
 import pytest
 
-from app.engines.relay import (AuditChain, Relay, build_intent, verify_chain)
+from app.engines.relay import (Relay, build_intent, verify_chain)
 from app.models.journal import JournalEntry
 from app.models.trading import Fill, KillSwitch, Order, Position
 from app.venues.paper import PaperAdapter
@@ -89,7 +89,7 @@ def test_journal_autofeed_within_five_seconds(relay, db, hot, paper_account):
 
 
 def test_rail_rejection_names_the_rail_and_remains_visible(relay, db, paper_account):
-    _seed_price(hot := _hot(relay))
+    _seed_price(_hot(relay))
     paper_account.rails = {"allowlist": ["XAUUSD"], "max_open_positions": 5,
                            "daily_loss_limit": 0.05, "max_orders_per_day": 200}
     db.commit()

@@ -18,7 +18,6 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..core.events import get_bus
 from ..models.community import WebhookDelivery, WebhookEndpoint
 
 logger = logging.getLogger(__name__)

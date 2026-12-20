@@ -69,7 +69,12 @@ def test_venues_list_capability(client, auth, paper_venue):
     assert paper["paper_default"] is True and paper["kind"] == "paper"
     decl = paper["capability"]
     assert decl["order_types"] == ["market", "limit", "stop"]
-    assert decl["oco"] == "emulated" and decl["trailing_stops"] == "emulated"
+    # §55.6: the declaration says what the venue does. Paper implements
+    # neither OCO, trailing stops nor partial closes, and used to advertise
+    # "emulated" for all three — a truth-label violation the ticket could not
+    # see. The declaration is honest now, and the ticket greys them out.
+    assert decl["oco"] == "absent" and decl["trailing_stops"] == "absent"
+    assert decl["partial_close"] is False
     assert decl["paper_default"] is True
 
 
@@ -286,9 +291,16 @@ def test_kill_switch_stop_intents_and_flatten(client, auth, db, paper_venue, hot
     assert _order(client, auth, account["id"]).status_code == 201
 
 
-def test_kill_switch_state_survives_restart(client, auth, db, paper_venue, hot):
+def test_kill_switch_state_survives_restart(client, auth, db, user, paper_venue, hot):
     """D8: table state, not process state — a fresh session sees the same
-    kill (and a kill-switch-on crash stays killed, §24.1)."""
+    kill (and a kill-switch-on crash stays killed, §24.1).
+
+    The platform scope is an operator action (it halts every user), so the
+    user is promoted for this test; an ordinary account's control is the
+    account scope, covered in the neighbouring test.
+    """
+    user.is_operator = True
+    db.commit()
     account = _connect_account(client, auth)
     _attest(client, auth, account["id"], api_enabled=True)
     resp = client.post("/api/kill", headers=auth, json={

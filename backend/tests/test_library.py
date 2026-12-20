@@ -8,7 +8,6 @@ from fastapi.testclient import TestClient
 from app.engines.library import diff_versions, save_version
 from app.main import app
 from app.models.library import Notebook, Script, ScriptVersion
-from app.models.trading import Venue
 
 
 @pytest.fixture()
@@ -87,6 +86,7 @@ def test_rollback_is_an_audited_new_version(client, auth, db, user):
     db.flush()
     v1 = sv(db, script, user.id, source=PINE_V1, message="feat: v1")
     v2 = sv(db, script, user.id, source=PINE_V2, message="fix: v2")
+    assert v2.version_no == 2
 
     resp = client.post(f"/api/library/scripts/{script.id}/rollback", headers=auth,
                        json={"to_version_id": v1.id})
@@ -100,8 +100,6 @@ def test_rollback_is_an_audited_new_version(client, auth, db, user):
 
 
 def test_fork_records_lineage(client, auth, db, user):
-    from app.core.security import hash_password
-    from app.models.identity import User
 
     script = Script(owner_id=user.id, name="src", kind="pine")
     db.add(script)

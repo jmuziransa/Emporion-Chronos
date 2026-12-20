@@ -23,7 +23,6 @@ import math
 import time
 from typing import Any
 
-from .base import STATES
 
 
 def _h(*parts: Any) -> int:

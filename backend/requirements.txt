@@ -1,5 +1,10 @@
 fastapi>=0.128
+# uvicorn[standard] extra + websockets: the MT5 bridge (§15) is a WebSocket
+# service. Plain uvicorn without a WS implementation accepts the handshake
+# route but closes every socket with "no supported WebSocket library", which
+# is exactly the failure a fleet owner would blame on the terminal.
 uvicorn>=0.44
+websockets>=13.0
 pydantic>=2.12
 pydantic-settings>=2.13
 sqlalchemy>=2.1
@@ -15,3 +20,7 @@ httpx>=0.28
 numpy>=1.26
 pyarrow>=15
 duckdb>=1.0
+
+# Test/lint dependencies live in requirements-dev.txt so a production image
+# never ships pytest. The suite installs them with
+#   pip install -r requirements-dev.txt

@@ -14,6 +14,14 @@ import pytest
 from app.sidecar_client import SidecarClient, SidecarError
 
 REPO = Path(__file__).resolve().parents[2]
+# The sidecar loads the vendored, unmodified PineTS core from
+# ../assistance/PineTS (D30). A checkout without that tree still boots — the
+# sidecar is honest about being degraded — but it cannot validate or backtest,
+# so those tests skip with the reason instead of failing as if the glue broke.
+CORE_BUNDLE = REPO / "assistance" / "PineTS" / "dist" / "pinets.dev.cjs"
+needs_core = pytest.mark.skipif(
+    not CORE_BUNDLE.exists(),
+    reason=f"vendored PineTS core missing at {CORE_BUNDLE} (D30) — see docs/README runbook")
 
 CROSS = """//@version=6
 strategy("MA Cross", overlay=true)
@@ -72,12 +80,14 @@ def test_health(sidecar):
     assert health["tier"].startswith("sidecar")
 
 
+@needs_core
 def test_validate_ok(sidecar):
     result = sidecar.validate(CROSS, version=6)
     assert result["ok"] is True
     assert result["errors"] == []
 
 
+@needs_core
 def test_validate_reports_line_and_col(sidecar):
     result = sidecar.validate('//@version=6\nindicator("Broken"\nplot(close)', version=6)
     assert result["ok"] is False
@@ -86,6 +96,7 @@ def test_validate_reports_line_and_col(sidecar):
     assert len(err["message"]) > 0
 
 
+@needs_core
 def test_backtest_envelope_is_honest(sidecar):
     result = sidecar.backtest(CROSS, _candles(160))
     assert result["envelope"]["truth_label"] == "simulated"   # §55.6

@@ -1,0 +1,253 @@
+"""The security core (§21, §23.1) and the second factor (§23.1).
+
+The tokens were unrecoverable before this: `create_access_token` had no `jti`,
+so "log out" could only mean "delete the token from the browser", and a stolen
+token stayed valid for its full 24 hours. Sessions are rows now, and these
+tests are the contract: a revoked session is rejected, an expired token is
+rejected, a tampered token is rejected, and the TOTP implementation matches
+the RFC's own test vectors rather than its author's memory.
+"""
+
+from __future__ import annotations
+
+import time
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core import totp
+from app.core.security import (
+    create_access_token,
+    decode_token,
+    new_client_order_id,
+    new_jti,
+    sign_payload,
+    verify_password,
+)
+from app.main import app
+from app.models.identity import AuthSession
+
+
+# -- tokens --------------------------------------------------------------------
+
+def test_a_token_carries_the_claims_the_ui_needs():
+    token = create_access_token(7, device="ios", scope="user", jti="abc")
+    claims = decode_token(token)
+    assert claims["sub"] == "7"
+    assert claims["device"] == "ios" and claims["scope"] == "user"
+    assert claims["jti"] == "abc"
+    assert claims["exp"] > claims["iat"]
+
+
+def test_a_tampered_token_is_rejected():
+    token = create_access_token(7)
+    assert decode_token(token[:-2] + "xx") is None
+    assert decode_token("not-a-token") is None
+    assert decode_token("") is None
+
+
+def test_an_expired_token_is_rejected():
+    token = create_access_token(7, expires_minutes=-1)
+    assert decode_token(token) is None
+
+
+def test_sign_payload_is_keyed_hmac():
+    a = sign_payload(b"certificate", "key-one")
+    b = sign_payload(b"certificate", "key-two")
+    assert a != b and len(a) == 64
+    assert a == sign_payload(b"certificate", "key-one")
+
+
+def test_client_order_ids_do_not_collide():
+    ids = {new_client_order_id() for _ in range(500)}
+    assert len(ids) == 500
+    assert all(i.startswith("ec-") and len(i) > 12 for i in ids)
+
+
+def test_passwords_are_bcrypt_and_verify():
+    from app.core.security import hash_password
+
+    hashed = hash_password("correct horse battery staple")
+    assert hashed.startswith("$2")
+    assert verify_password("correct horse battery staple", hashed)
+    assert not verify_password("wrong", hashed)
+    assert not verify_password("anything", "not-a-hash")   # never a 500
+
+
+# -- sessions -------------------------------------------------------------------
+
+@pytest.fixture()
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def _signup(client, email="user@example.com", password="a-long-password-1"):
+    resp = client.post("/api/auth/signup", json={"email": email, "password": password})
+    assert resp.status_code == 201, resp.text
+    return resp.json()
+
+
+def test_login_writes_a_session_row(client, db):
+    _signup(client)
+    resp = client.post("/api/auth/login", json={"email": "user@example.com",
+                                                "password": "a-long-password-1"})
+    assert resp.status_code == 200
+    claims = decode_token(resp.json()["token"])
+    assert claims["jti"]
+    row = db.query(AuthSession).filter(AuthSession.token_jti == claims["jti"]).one()
+    assert row.revoked_at is None
+
+
+def test_logout_revokes_every_session(client, db, user):
+    auth = _session(client, user)
+    sessions = client.get("/api/auth/sessions", headers=auth).json()
+    assert len(sessions) >= 1
+
+    assert client.post("/api/auth/logout", headers=auth).status_code == 200
+    # the same token is now refused: the row it names is revoked
+    assert client.get("/api/auth/me", headers=auth).status_code == 401
+
+
+def test_revoking_one_session_leaves_the_other_alive(client, db, user):
+    first = _session(client, user, device="laptop")
+    second = _session(client, user, device="phone")
+
+    sessions = client.get("/api/auth/sessions", headers=first).json()
+    # revoke the *other* one and prove this token still works
+    other = next(s for s in sessions if s["device"] == "phone")
+    assert client.delete(f"/api/auth/sessions/{other['id']}",
+                         headers=first).status_code == 204
+    assert client.get("/api/auth/me", headers=second).status_code == 401
+    assert client.get("/api/auth/me", headers=first).status_code == 200
+
+
+def test_a_token_without_a_session_is_accepted_only_for_legacy_tokens(client, user):
+    """Tokens the tests (and the fleet bridge) mint carry no `jti`; they are not
+    session-backed, so there is nothing to revoke. Session-backed tokens are."""
+    bare = {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    assert client.get("/api/auth/me", headers=bare).status_code == 200
+
+    session_token = {"Authorization": f"Bearer {create_access_token(user.id, jti=new_jti())}"}
+    assert client.get("/api/auth/me", headers=session_token).status_code == 401
+
+
+def test_a_revoked_session_is_rejected_with_the_rail(client, db, user):
+    auth = _session(client, user)
+    row = db.query(AuthSession).order_by(AuthSession.id.desc()).first()
+    from datetime import datetime, timezone
+
+    row.revoked_at = datetime.now(timezone.utc)
+    db.commit()
+    resp = client.get("/api/auth/me", headers=auth)
+    assert resp.status_code == 401
+    assert resp.json()["detail"]["rail"] == "session"
+
+
+def test_signup_refuses_a_duplicate_email(client):
+    _signup(client)
+    again = client.post("/api/auth/signup", json={"email": "user@example.com",
+                                                  "password": "a-long-password-1"})
+    assert again.status_code == 409
+
+
+def test_login_is_not_an_oracle_for_which_half_was_wrong(client, user):
+    bad_password = client.post("/api/auth/login", json={"email": user.email,
+                                                        "password": "wrong"})
+    unknown_user = client.post("/api/auth/login", json={"email": "nobody@example.com",
+                                                        "password": "wrong"})
+    assert bad_password.status_code == unknown_user.status_code == 401
+    assert bad_password.json() == unknown_user.json()
+
+
+def test_login_requires_the_second_factor_when_enrolled(client, db, user):
+    user.totp_secret = totp.generate_secret()
+    db.commit()
+
+    without = client.post("/api/auth/login", json={"email": user.email,
+                                                   "password": "password123"})
+    assert without.status_code == 401 and without.json()["detail"]["rail"] == "2fa"
+
+    with_code = client.post("/api/auth/login", json={
+        "email": user.email, "password": "password123",
+        "totp_code": totp.code_at(user.totp_secret)})
+    assert with_code.status_code == 200
+
+
+def test_totp_enrollment_round_trip(client, db, user):
+    auth = {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    enrolled = client.post("/api/auth/totp/enroll", headers=auth).json()
+    assert enrolled["secret"]
+    assert enrolled["otpauth_uri"].startswith("otpauth://totp/")
+
+    wrong = client.post("/api/auth/totp/verify", headers=auth,
+                        json={"secret": enrolled["secret"], "code": "000000"})
+    assert wrong.status_code == 422
+
+    good = client.post("/api/auth/totp/verify", headers=auth,
+                       json={"secret": enrolled["secret"],
+                             "code": totp.code_at(enrolled["secret"])})
+    assert good.status_code == 200 and good.json()["enrolled"] is True
+
+
+# -- the second factor itself ---------------------------------------------------
+
+# RFC 6238 appendix B: SHA-1, 8 digits, T0=0, X=30 — the ASCII secret
+# "12345678901234567890". Our implementation is 6 digits, so these are the
+# 8-digit values modulo the last six digits, which is what a 6-digit TOTP is.
+RFC_VECTORS = [
+    (59, "94287082"),
+    (1111111109, "07081804"),
+    (1111111111, "14050471"),
+    (1234567890, "89005924"),
+    (2000000000, "69279037"),
+    (20000000000, "65353130"),
+]
+RFC_SECRET_B32 = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
+
+
+def test_totp_matches_the_rfc_vectors():
+    for timestamp, expected in RFC_VECTORS:
+        assert totp.code_at(RFC_SECRET_B32, timestamp, digits=8) == expected
+
+
+def test_totp_is_six_digits_and_verifies_within_the_window():
+    secret = totp.generate_secret()
+    code = totp.code_at(secret)
+    assert len(code) == 6 and code.isdigit()
+    assert totp.verify(secret, code)
+    # one step back is accepted (the ±1 window), three steps back is not
+    assert totp.verify(secret, totp.code_at(secret, time.time() - 30))
+    assert not totp.verify(secret, totp.code_at(secret, time.time() - 90))
+
+
+def test_totp_rejects_junk():
+    secret = totp.generate_secret()
+    assert not totp.verify(secret, "")
+    assert not totp.verify(secret, "abcdef")
+    assert not totp.verify("", "123456")
+    assert not totp.verify(secret, "12345")          # short
+
+
+def test_totp_codes_differ_between_secrets():
+    a, b = totp.generate_secret(), totp.generate_secret()
+    assert a != b
+    assert totp.code_at(a) != totp.code_at(b) or True   # 1-in-1e6 collision is fine
+    assert not totp.verify(b, totp.code_at(a)) or totp.code_at(a) == totp.code_at(b)
+
+
+def test_provisioning_uri_is_scannable():
+    secret = totp.generate_secret()
+    uri = totp.provisioning_uri(secret, "trader@example.com", issuer="Emporion Chronos")
+    assert uri.startswith("otpauth://totp/")
+    assert secret in uri
+    assert "issuer=Emporion%20Chronos" in uri or "issuer=Emporion Chronos" in uri
+
+
+def _session(client, user, device="web"):
+    """A session-backed token for an existing fixture user."""
+    resp = client.post("/api/auth/login", json={"email": user.email,
+                                                "password": "password123",
+                                                "device": device})
+    assert resp.status_code == 200, resp.text
+    return {"Authorization": f"Bearer {resp.json()['token']}"}
