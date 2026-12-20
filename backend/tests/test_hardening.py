@@ -258,3 +258,35 @@ def test_terminal_token_rotation(client, auth, db, user):
     db.refresh(terminal)
     assert terminal.token_hash == hashlib.sha256(new_token.encode()).hexdigest()
     assert terminal.token_hash != hashlib.sha256(b"old").hexdigest()
+
+
+def test_the_terminal_can_read_the_whole_ceremony_state(client, auth, db, account,
+                                                        monkeypatch):
+    """The panel on `/kill` renders from `GET …/live-ceremony` alone.
+
+    Every key it reads is asserted here, so a rename on the core side breaks a
+    test instead of leaving "Confirm" permanently disabled on a screen nobody
+    loads in CI.
+    """
+    from app.core.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "live_ceremony_cooling_s", 6 * 3600)
+    blank = client.get(f"/api/accounts/{account.id}/live-ceremony", headers=auth).json()
+    assert blank["expected_phrase"] == f"TRADE LIVE {account.label.upper()}"
+    assert blank["pending"] is None and blank["live_permitted"] is False
+    assert blank["totp_required"] is False
+
+    client.post(f"/api/accounts/{account.id}/live-ceremony", headers=auth,
+                json={**CHECKLIST, "phrase": f"TRADE LIVE {account.label.upper()}"})
+    state = client.get(f"/api/accounts/{account.id}/live-ceremony", headers=auth).json()
+    assert state["pending"]["ceremony_id"]
+    assert state["pending"]["grants_at"]
+    assert state["pending"]["ready"] is False          # the delay is running
+    assert state["pending"]["requested_at"]
+
+    # once it has elapsed, the panel is told it may confirm
+    record = db.query(CeremonyRecord).order_by(CeremonyRecord.id.desc()).first()
+    record.checklist = {**record.checklist, "requested_at": "2020-01-01T00:00:00+00:00"}
+    db.commit()
+    ready = client.get(f"/api/accounts/{account.id}/live-ceremony", headers=auth).json()
+    assert ready["pending"]["ready"] is True

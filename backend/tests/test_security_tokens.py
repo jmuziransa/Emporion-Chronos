@@ -336,3 +336,24 @@ def test_a_disabled_limiter_still_answers(monkeypatch):
     ratelimit.reset_auth_limiter()
     for _ in range(get_settings().auth_rate_limit_attempts + 5):
         assert ratelimit.get_auth_limiter().hit("k").allowed
+
+
+def test_me_carries_what_the_security_panel_renders(client, user, db):
+    """Settings → Security reads its identity block from `GET /api/auth/me`.
+
+    The panel shows the account, whether it holds the operator flag, and
+    whether a second factor is enrolled — so those keys are contract, not
+    decoration.
+    """
+    from app.core import totp
+
+    auth = {"Authorization": f"Bearer {create_access_token(user.id)}"}
+    body = client.get("/api/auth/me", headers=auth).json()
+    assert body["email"] == user.email
+    assert body["is_operator"] in (True, False)
+    assert body["totp_enrolled"] is False
+
+    user.totp_secret = totp.generate_secret()
+    db.commit()
+
+    assert client.get("/api/auth/me", headers=auth).json()["totp_enrolled"] is True
