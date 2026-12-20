@@ -13,12 +13,77 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Cache pip
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: pip-${{ runner.os }}-${{ hashFiles('backend/requirements*.txt') }}
       - name: Install backend deps
         working-directory: backend
-        run: pip install -r requirements.txt pytest pytest-asyncio
-      - name: Run test suite (unit + fixtures + golden snapshots)
+        run: pip install -r requirements-dev.txt
+      - name: Lint (undefined names, unused imports, dead f-strings)
         working-directory: backend
-        run: python -m pytest -q
+        run: ruff check app tests
+      - name: Run test suite (unit + fixtures + golden snapshots)
+        # `-rs` prints the skip reasons, and the gate below forbids the skips
+        # that are not the known-missing vendored core: a test that silently
+        # stops asserting is worse than a failing one.
+        working-directory: backend
+        run: |
+          set -o pipefail
+          python -m pytest -q -rs --no-header | tee /tmp/pytest.log
+          if grep -E "^SKIPPED" /tmp/pytest.log | grep -v "vendored PineTS core" | grep -q .; then
+            echo "::error::unexpected skip — see the log above"
+            exit 1
+          fi
+
+  first-run:
+    # The bootstrap bug that made a fresh install a login page over an empty
+    # terminal was invisible because every developer's database was already
+    # seeded. This job is the empty database: migrate, boot, and place an order
+    # through the API, on a checkout with no state at all.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install backend deps
+        working-directory: backend
+        run: pip install -r requirements.txt
+      - name: Boot on an empty database and trade
+        working-directory: backend
+        env:
+          EMPORION_DATABASE_URL: sqlite:////tmp/first-run.db
+          EMPORION_SECRET_KEY: ci-first-run-secret-key-32-bytes-min
+          EMPORION_REDIS_URL: ""
+          EMPORION_VAULT_KEY: uZEvJHGWbM6VnPB6Z2RscT9_LjKVC5mMCJbEpFq3sW4=
+          EMPORION_BOOTSTRAP_CORE_RECORDS: "true"
+        run: |
+          set -euo pipefail
+          python -m app.core.bootstrap
+          python - <<'PY'
+          from fastapi.testclient import TestClient
+          from app.main import app
+          with TestClient(app) as c:
+              up = c.post("/api/auth/signup",
+                          json={"email": "ops@example.com", "password": "a-long-password-1"})
+              assert up.status_code == 201, up.text
+              h = {"Authorization": f"Bearer {up.json()['token']}"}
+              venues = [v["slug"] for v in c.get("/api/venues", headers=h).json()]
+              assert "paper" in venues, venues
+              instruments = c.get("/api/market/instruments", headers=h).json()
+              assert instruments, "no instruments on a fresh install"
+              acct = c.post("/api/accounts", headers=h,
+                            json={"label": "first", "venue": "paper"}).json()
+              c.patch(f"/api/accounts/{acct['id']}", headers=h,
+                      json={"attestations": {"api_enabled": True}})
+              order = c.post(f"/api/accounts/{acct['id']}/orders", headers=h,
+                             json={"instrument": "EURUSD", "side": "buy",
+                                   "type": "market", "quantity": 0.1})
+              assert order.status_code == 201, order.text
+              print("first run: signup -> venue -> instrument -> order OK")
+          PY
 
   manifest-check:
     # Plan §47.4: the build manifest is the inventory; CI fails on any

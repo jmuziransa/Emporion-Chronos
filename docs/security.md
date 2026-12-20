@@ -1,0 +1,156 @@
+# Security (Plan §21, §23, §56)
+
+What the platform actually enforces, where the enforcement lives, and what it
+deliberately does not do yet. Every claim below names the code that makes it
+true; if a claim stops being true, this file is wrong and the test that guards
+it is the one that failed.
+
+---
+
+## 1. The signing key (§23.1)
+
+| Setting | Default | Production |
+| --- | --- | --- |
+| `EMPORION_SECRET_KEY` | `dev-secret-change-me` | 32+ random bytes |
+| `EMPORION_REQUIRE_STRONG_SECRET` | `false` | `true` (compose sets it) |
+
+`core/security.py:assert_secret_strength()` runs **before the database is
+opened** in the app's lifespan (`main.py`). With the switch on, the dev
+placeholder or a key under 32 bytes is a startup failure — not a warning in a
+log nobody reads. `tests/test_config.py` asserts both directions.
+
+Generate one:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+## 2. Sessions and revocation (§23.1)
+
+Every token minted by `POST /api/auth/login` or `POST /api/auth/signup` carries
+a `jti` and is written to the `auth_sessions` table in the same motion
+(`api/auth.py:_start_session`). `api/deps.py:get_current_user` resolves the
+`jti` on every request and rejects a revoked or unknown session with a
+rail-shaped 401 (`rail: "session"`).
+
+| Call | Effect |
+| --- | --- |
+| `GET /api/auth/sessions` | the device list, with the times |
+| `DELETE /api/auth/sessions/{id}` | sign one device out |
+| `POST /api/auth/logout` | sign every device out |
+
+Tokens **without** a `jti` are accepted only when they name no session — that
+is the shape the MT5 bridge and the test suite mint. They are not revocable,
+which is exactly why the login path never produces them.
+
+## 3. The second factor (§23.1, §23.3)
+
+`core/totp.py` is RFC 6238 (SHA-1, 6 digits, 30-second step, ±1 step window);
+`tests/test_security_tokens.py` checks it against the RFC's own vectors rather
+than against itself.
+
+* `POST /api/auth/totp/enroll` issues a secret and an `otpauth://` URI and
+  **does not store it**.
+* `POST /api/auth/totp/verify` stores it only once a code proves the
+  authenticator can compute one — a mistyped enrollment cannot lock anyone out.
+* `POST /api/auth/totp/disable` requires a current code.
+* `POST /api/auth/login` demands a code whenever the user has enrolled.
+
+## 4. The live-trading ceremony (§23.3)
+
+Two steps with a cooling delay between them, in `api/hardening.py`:
+
+1. `POST /api/accounts/{id}/live-ceremony` — five answered checklist items, a
+   **typed** phrase (`TRADE LIVE <ACCOUNT LABEL>`), and a TOTP code when
+   enrolled. Writes a `passed=false` `ceremony_records` row and an audit event
+   `ceremony/requested`. Nothing is granted.
+2. `POST /api/accounts/{id}/live-ceremony/confirm` — after
+   `EMPORION_LIVE_CEREMONY_COOLING_S` (24 h by default) has elapsed, with a
+   fresh code. Only then does `accounts.live_permitted` flip, with a
+   `ceremony/granted` audit event.
+
+An authorization **decays** after `EMPORION_LIVE_AUTHORIZATION_VALID_DAYS`
+(180): `decay_live_authorization` runs on every account read and revokes it,
+auditing `event: "expired"`. A permission granted in March is not a permission
+in December.
+
+## 5. Sealed credentials (§56)
+
+`core/vault.py` is envelope encryption (AES-GCM under a data key, data key
+wrapped by `EMPORION_VAULT_KEY`). `CredentialVault` stores payloads as
+`v1:<ciphertext>`; the API lists **names only**, never payloads. Rotation is
+`CredentialVault.rotate_master(new_vault)`, which re-seals every row and leaves
+the old vault unable to open them (tested).
+
+**Unset vault key = no credential storage.** The API answers 503 with that
+remedy rather than falling back to plaintext.
+
+## 6. The notebook kernel (§53.3, §53.5)
+
+The kernel executes SQL that a user wrote, so it is treated as untrusted:
+
+* the archive's partitions are materialized into in-memory tables by a trusted
+  connection, **then** `enable_external_access=false` and
+  `lock_configuration=true` are set — after which `read_text`, `read_csv`,
+  `read_parquet`, `glob`, `ATTACH`, `COPY` and extension loading all fail at
+  DuckDB's own layer;
+* if the lock cannot be set, the run is recorded and **no cell executes**;
+* one statement per cell, `SELECT`/`WITH` only, a function allowlist, and a
+  forbidden-identifier list run before the engine sees the SQL;
+* query, wall-clock, row and memory budgets are enforced and reported in the
+  output.
+
+The escape this replaced: `SELECT * FROM read_text('/proc/self/environ')`
+passed the old keyword blocklist and returned `EMPORION_VAULT_KEY`,
+`EMPORION_SECRET_KEY` and every DSN. `tests/test_notebook_isolation.py` keeps
+that door shut.
+
+**Still open (D5's second half):** one container per kernel. The process-level
+isolation above makes the *data plane* unreachable; it does not make a
+malicious query harmless to the core process (a query can still burn its
+CPU/memory slice). The plan's target is a kernel container with a read-only
+mount of the Parquet archive and no network. Until that lands, notebooks are
+trusted-user research tools, and the workspace must not be multi-tenant on the
+notebook route.
+
+## 7. Who is an operator (§23.5)
+
+`accounts`-level operations are the user's own; **platform** operations are
+the operator's:
+
+| Operator only | Why |
+| --- | --- |
+| `GET /api/audit/verify` | the chain proves integrity; verifying it is an audit act |
+| `POST /api/kill` with `level: "platform"`, and clearing it | it halts every user |
+| `POST /api/market/instruments` | it changes what every account can trade |
+| fleet enrolment and token rotation | it authorizes a terminal to trade |
+
+A self-hosted install needs an operator on day one, so the **first** signup
+gets `is_operator` when `EMPORION_ALLOW_FIRST_USER_OPERATOR` is on (compose
+defaults it on). Turn the switch off once that account exists — the flag is
+never granted automatically again.
+
+## 8. Tenant separation
+
+Where the API filters by owner, it filters by owner on **every** path, and the
+tests assert 404 rather than 403 for someone else's resource (existence is not
+information either):
+
+* accounts, orders, positions, fills — `_own_account` on every route;
+* `GET /api/kill` returns the platform switch, the caller's venues, and the
+  caller's accounts — another user's account halt and its reason are not
+  returned;
+* copy groups require both the leader and the follower account to be owned by
+  the caller, and refuse self-copy;
+* credentials are listed by name, for accounts the caller owns.
+
+## 9. What this document does not cover
+
+* **Transport.** TLS is the edge's job (§30.6, D43); the core speaks plain HTTP
+  inside the compose network, which is why it must never be published directly.
+* **At rest.** Postgres' encryption and the volume's keys belong to the
+  operator's platform, not this process.
+* **Rate limiting.** Not implemented; the plan asks for it per-surface in §29.
+  Until then, put the API behind the edge's limiter.
+* **Vendor SDKs.** `assistance/` is reference material, never imported
+  (`scripts/check_manifest.py`, `THIRD-PARTY-NOTICES.md`).
