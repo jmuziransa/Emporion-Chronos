@@ -64,11 +64,14 @@ def test_client_order_ids_do_not_collide():
     assert all(i.startswith("ec-") and len(i) > 12 for i in ids)
 
 
-def test_passwords_are_bcrypt_and_verify():
+def test_passwords_are_a_bcrypt_family_kdf_and_verify():
+    """bcrypt underneath either way: `$2b$…` is plain bcrypt, `$bcrypt-sha256$…`
+    is the pre-hashed variant that accepts a passphrase longer than bcrypt's
+    72-byte block (which used to answer 500 on signup)."""
     from app.core.security import hash_password
 
     hashed = hash_password("correct horse battery staple")
-    assert hashed.startswith("$2")
+    assert hashed.startswith("$bcrypt-sha256$")
     assert verify_password("correct horse battery staple", hashed)
     assert not verify_password("wrong", hashed)
     assert not verify_password("anything", "not-a-hash")   # never a 500
@@ -357,3 +360,105 @@ def test_me_carries_what_the_security_panel_renders(client, user, db):
     db.commit()
 
     assert client.get("/api/auth/me", headers=auth).json()["totp_enrolled"] is True
+
+
+# -- the password forms the login screen sends --------------------------------
+
+def test_a_long_passphrase_signs_up_and_signs_in(client, db):
+    """bcrypt truncates at 72 bytes and passlib raises above that — so a long
+    passphrase answered `500 Internal Server Error` on signup. `bcrypt_sha256`
+    pre-hashes; the length a person types is not the KDF's problem."""
+    password = "correct horse battery staple " * 4          # 116 bytes
+    created = client.post("/api/auth/signup",
+                          json={"email": "long@example.com", "password": password})
+    assert created.status_code == 201, created.text
+    assert client.post("/api/auth/login",
+                       json={"email": "long@example.com", "password": password}
+                       ).status_code == 200
+
+
+def test_a_legacy_bcrypt_hash_still_verifies_and_is_upgraded(client, db, user):
+    """Rows written before the scheme change must not be locked out, and are
+    rewritten to the new scheme on their next successful login."""
+    from passlib.context import CryptContext
+
+    legacy = CryptContext(schemes=["bcrypt"]).hash("password123")
+    assert legacy.startswith("$2")
+    user.hashed_password = legacy
+    db.commit()
+
+    resp = client.post("/api/auth/login",
+                       json={"email": user.email, "password": "password123"})
+    assert resp.status_code == 200
+
+    db.expire_all()
+    assert db.get(type(user), user.id).hashed_password.startswith("$bcrypt-sha256$")
+
+
+def test_a_password_over_the_schema_limit_is_a_field_error_not_a_500(client):
+    resp = client.post("/api/auth/signup",
+                       json={"email": "huge@example.com", "password": "x" * 513})
+    assert resp.status_code == 422
+    assert resp.json()["detail"][0]["loc"][-1] == "password"
+
+
+def test_the_login_screen_can_tell_its_four_failures_apart(client, db, user):
+    """The form branches on exactly these shapes; they are the contract."""
+    wrong = client.post("/api/auth/login",
+                        json={"email": user.email, "password": "not-it-at-all"})
+    assert wrong.status_code == 401 and wrong.json()["detail"] == "invalid credentials"
+
+    taken = client.post("/api/auth/signup",
+                        json={"email": user.email, "password": "password123"})
+    assert taken.status_code == 409 and "already" in taken.json()["detail"]
+
+    short = client.post("/api/auth/signup",
+                        json={"email": "short@example.com", "password": "short"})
+    body = short.json()["detail"][0]
+    assert short.status_code == 422 and body["loc"][-1] == "password"
+    assert "8 characters" in body["msg"]
+
+    bad_email = client.post("/api/auth/signup",
+                            json={"email": "nope", "password": "password123"})
+    assert bad_email.status_code == 422
+    assert bad_email.json()["detail"][0]["loc"][-1] == "email"
+
+
+# -- getting back in ----------------------------------------------------------
+
+def test_a_password_reset_rewrites_the_hash_and_revokes_every_session(client, db, user):
+    """No mail server here, so recovery is a command on the host — and a
+    reset that leaves the old token valid is not a reset."""
+    from app.core.passwords import reset
+
+    first = client.post("/api/auth/login",
+                        json={"email": user.email, "password": "password123"}).json()
+    second = client.post("/api/auth/login",
+                         json={"email": user.email, "password": "password123"}).json()
+    for token in (first["token"], second["token"]):
+        assert client.get("/api/auth/me",
+                          headers={"Authorization": f"Bearer {token}"}).status_code == 200
+
+    out = reset(user.email, "a-brand-new-password-9")
+    assert out["sessions_revoked"] == 2
+
+    for token in (first["token"], second["token"]):
+        assert client.get("/api/auth/me",
+                          headers={"Authorization": f"Bearer {token}"}).status_code == 401
+    assert client.post("/api/auth/login",
+                       json={"email": user.email, "password": "password123"}
+                       ).status_code == 401
+    assert client.post("/api/auth/login",
+                       json={"email": user.email, "password": "a-brand-new-password-9"}
+                       ).status_code == 200
+
+
+def test_a_reset_refuses_a_short_password_and_an_unknown_address(db, user):
+    import pytest
+
+    from app.core.passwords import reset
+
+    with pytest.raises(ValueError):
+        reset(user.email, "short")
+    with pytest.raises(LookupError):
+        reset("nobody@example.com", "a-long-password-1")

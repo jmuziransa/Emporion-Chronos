@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api } from "@/lib/api";
+import { api, clearToken, messageOf } from "@/lib/api";
 
 const RAILS = [
   ["allowlist", "only the instruments you allow — exits always pass"],
@@ -31,12 +31,14 @@ export default function OnboardingPage() {
   const [accountId, setAccountId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [me, setMe] = useState<{ email: string; is_operator: boolean } | null>(null);
 
   useEffect(() => {
     // already onboarded? straight to the terminal. Not signed in? the login
     // screen owns credentials — this page used to sign a `trader@localhost`
     // account up silently with a fixed password, which handed anyone who
     // opened the URL an account with a password in the repository.
+    api.get("/api/auth/me").then(setMe).catch(() => { /* the accounts call below decides */ });
     api.get("/api/accounts").then((rows) => {
       if (rows.length) router.push("/trade");
     }).catch(() => router.replace("/login"));
@@ -51,8 +53,8 @@ export default function OnboardingPage() {
       });
       setAccountId(account.id);
       setStep(1);
-    } catch (err: any) {
-      setError(String(err.message ?? err));
+    } catch (err) {
+      setError(messageOf(err));
     } finally {
       setBusy(false);
     }
@@ -72,6 +74,28 @@ export default function OnboardingPage() {
           the ticket, the rails, the journal — transfers to live without
           learning anything new.
         </div>
+
+        {me && (
+          <div className="faint" style={{ fontSize: 11, marginBottom: 14,
+                                          display: "flex", gap: 8, alignItems: "center" }}>
+            <span>signed in as {me.email}</span>
+            <span className="spacer" style={{ flex: 1 }} />
+            <button type="button" style={{ padding: "2px 8px", fontSize: 11 }}
+                    onClick={() => { clearToken(); window.location.href = "/login"; }}>
+              switch account
+            </button>
+          </div>
+        )}
+
+        {me?.is_operator && (
+          <div className="dim" style={{ fontSize: 11, marginBottom: 14,
+                                        borderLeft: "2px solid var(--accent)", paddingLeft: 8 }}>
+            You are this deployment&apos;s <strong>operator</strong>: audit
+            verification, instrument proposals and the platform kill switch are
+            open to you. Set <code>EMPORION_ALLOW_FIRST_USER_OPERATOR=false</code>{" "}
+            so no later signup inherits it.
+          </div>
+        )}
 
         <ol className="steps">
           <li className={step >= 1 ? "done" : ""}>

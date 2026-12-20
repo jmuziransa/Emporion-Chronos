@@ -42,8 +42,9 @@ class LimitDecision:
             "reason": (f"too many attempts ({self.attempts} in the window) — "
                        "each attempt is recorded"),
             "remedy": (f"wait {max(1, int(self.retry_after_s + 0.999))} seconds, "
-                       "then try again; a password reset is the way back if it was "
-                       "not your typing"),
+                       "then try again; if the password is gone, an operator resets "
+                       "it on the host with `python -m app.core.passwords reset "
+                       "<email>`"),
             "retry_after_s": round(self.retry_after_s, 1),
         }
 

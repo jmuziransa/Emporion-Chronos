@@ -147,7 +147,7 @@ pip install -r requirements.txt
 cd backend
 pip install -r requirements-dev.txt        # pytest, pytest-asyncio, ruff
 ruff check app tests                       # undefined names, unused imports
-python -m pytest -q                        # 374 tests, 3 skips (vendored core absent)
+python -m pytest -q                        # 378 tests, 3 skips (vendored core absent)
 cd ../sidecar && node --test               # 10 tests
 cd ../frontend && npm ci && npm run build  # 14 routes
 ```

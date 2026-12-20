@@ -30,7 +30,7 @@ from ..core.config import get_settings
 from ..core.db import get_db
 from ..core.ratelimit import client_key, get_auth_limiter
 from ..core.security import (create_access_token, hash_password, new_jti,
-                             verify_password)
+                             verify_and_update_password)
 from ..models.identity import AuthSession, User, utcnow
 from .deps import get_current_user
 
@@ -41,7 +41,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 class SignUpRequest(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8)
+    # no upper bound for bcrypt itself (`bcrypt_sha256` pre-hashes), but a
+    # request body is not a place to accept a megabyte of "password"
+    password: str = Field(min_length=8, max_length=512)
     display_name: str | None = None
 
 
@@ -109,9 +111,14 @@ def login(body: LoginRequest, request: Request,
     _throttled(key)
 
     user = db.scalars(select(User).where(User.email == body.email)).first()
-    if not user or not verify_password(body.password, user.hashed_password):
+    ok, upgraded = (verify_and_update_password(body.password, user.hashed_password)
+                    if user else (False, None))
+    if not user or not ok:
         _record_failure(key)
         raise HTTPException(401, "invalid credentials")
+    if upgraded:                       # a legacy bcrypt row, rewritten
+        user.hashed_password = upgraded
+        db.commit()
     if user.totp_secret:
         if not body.totp_code:
             raise HTTPException(401, detail={

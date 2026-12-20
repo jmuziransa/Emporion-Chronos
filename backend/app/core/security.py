@@ -31,7 +31,15 @@ logger = logging.getLogger(__name__)
 DEV_SECRET = "dev-secret-change-me"
 MIN_SECRET_BYTES = 32
 
-_pwd = CryptContext(schemes=["bcrypt"], deprecated="auto")
+# bcrypt silently truncates at 72 bytes and passlib **refuses** longer input
+# with a ValueError — which surfaced as `500 Internal Server Error` on signup
+# for anyone who typed a long passphrase. `bcrypt_sha256` pre-hashes, so any
+# length works; plain `bcrypt` stays as a second scheme so hashes written
+# before this change still verify, and `verify_and_update_password` rewrites
+# them on the next successful login.
+_pwd = CryptContext(schemes=["bcrypt_sha256", "bcrypt"], deprecated=["bcrypt"])
+
+BCRYPT_MAX_BYTES = 72
 
 
 class WeakSecretError(RuntimeError):
@@ -47,6 +55,15 @@ def verify_password(password: str, hashed: str) -> bool:
         return _pwd.verify(password, hashed)
     except Exception:  # a corrupt/foreign hash is a failed login, never a 500
         return False
+
+
+def verify_and_update_password(password: str, hashed: str) -> tuple[bool, str | None]:
+    """Verify, and hand back a fresh hash when the stored one is a legacy
+    `bcrypt` row — so the upgrade happens on a real login, not a migration."""
+    try:
+        return _pwd.verify_and_update(password, hashed)
+    except Exception:
+        return False, None
 
 
 def new_jti() -> str:

@@ -25,6 +25,39 @@ Generate one:
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
+## 1a. Passwords (§21)
+
+Hashed with **bcrypt** (`core/security.py`), never stored or logged in clear.
+The scheme is `bcrypt_sha256` — bcrypt over a SHA-256 of the password — for one
+concrete reason: bcrypt silently truncates at 72 bytes and `passlib` **raises**
+above it, so a long passphrase answered `500 Internal Server Error` on signup
+while a truncated one silently weakened the credential. The pre-hash removes
+the ceiling without changing the cost.
+
+Plain `bcrypt` rows (`$2b$…`) stay readable as a second scheme, so nobody
+written before the change is locked out, and `verify_and_update_password`
+rewrites them to the new scheme on their next successful login — the upgrade
+happens where the password is known, not in a migration. Both paths are
+covered by `tests/test_security_tokens.py`.
+
+Signup caps the field at 512 characters (a request body is not a place to
+accept a megabyte of "password") and the API rejects a short one as a `422`
+naming the field, which the login screen renders under the input rather than
+as a JSON blob.
+
+**Recovery is local, because there is no mail server.** An operator on the
+host runs
+
+```bash
+cd backend && python -m app.core.passwords reset you@example.com
+```
+
+which reads the new password from the terminal (not from an argument, which
+would land in shell history and `ps`), applies the same length rule the API
+does, rewrites the hash, **revokes that account's sessions** and appends
+`auth/password_reset` to the audit chain. A reset that leaves a stolen token
+working is not a reset — `tests/test_security_tokens.py` asserts exactly that.
+
 ## 2. Sessions and revocation (§23.1)
 
 Every token minted by `POST /api/auth/login` or `POST /api/auth/signup` carries
@@ -153,7 +186,7 @@ reachable by `curl` and invisible in the UI:
 
 | Surface | Shows |
 | --- | --- |
-| `/login` | `401 {rail: "2fa"}` opens the authenticator field and retries with `totp_code`; `429 {rail: "rate_limit"}` shows the wait and clears it of blame; `409` on signup says "sign in instead"; the first-signup operator notice says how to turn the flag off |
+| `/login` | two explicit modes (sign in / create account), inline field errors for every `422`, `401` shown as "wrong email or password" instead of a page reload, `401 {rail: "2fa"}` opening the authenticator field and retrying with `totp_code`, `429 {rail: "rate_limit"}` showing the wait, `409` pointing at sign-in, confirmation of the password on signup, and a route onward that matches reality (onboarding when the account has no accounts yet) |
 | Settings → Security (`components/SecurityPanel.tsx`) | the account and its `is_operator`, 2FA enroll → verify → disable (a secret is kept only once a code proves it), the `auth_sessions` list with per-device revoke, every failure as `reason` + `remedy` |
 | Settings → Log out | `POST /api/auth/logout` first (server revoke), then the local token — the local clear happens even when the revoke cannot |
 | `/kill` (`components/LiveCeremony.tsx`) | the ceremony for live accounts: checklist, typed phrase (echoed back by the server, never guessed), code, `grants_at`, `confirm` disabled until the cooling delay elapses, and the 425 during the wait shown as the hours left |
