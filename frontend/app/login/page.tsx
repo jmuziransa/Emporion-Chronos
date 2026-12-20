@@ -52,14 +52,17 @@ export default function LoginPage() {
     totp: useRef<HTMLInputElement | null>(null),
   };
 
-  // The API sends you here when it rejects the token; say so, and show which
-  // call it was, instead of appearing for no reason.
+  // The API sends you here when it rejects a token; say which call and why,
+  // instead of appearing for no reason.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const expired = params.get("expired");
     if (expired) {
+      const why = params.get("why");
       setProblems({
-        notice: `your session ended on ${expired.startsWith("/api/") ? expired : "the terminal"} — sign in again`,
+        notice:
+          `your session ended on ${expired.startsWith("/api/") ? expired : "the terminal"}`
+          + (why ? ` (${why})` : "") + " — sign in again",
       });
     }
   }, []);
@@ -68,10 +71,18 @@ export default function LoginPage() {
   // first — a static "checking your session…" screen is a dead end if the
   // bundle is slow, and the redirect wins the race anyway.
   useEffect(() => {
-    if (!getToken()) return;
-    api.get("/api/auth/me")
+    const atMount = getToken();
+    if (!atMount) return;
+    api.get("/api/auth/me", { quiet: true })
       .then(() => window.location.replace("/trade"))
-      .catch(() => clearToken());   // a rejected token is not a session: drop it
+      .catch(() => {
+        // A rejected token is not a session — but only drop **that** token.
+        // This call is in flight while the form is usable: clearing whatever
+        // is in storage when it lands deleted the token the user had just
+        // been given, and the app then opened every screen unauthenticated
+        // ("signed in, then immediately signed out").
+        if (getToken() === atMount) clearToken();
+      });
   }, []);
 
   useEffect(() => { inputs.email.current?.focus(); }, [mode]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -150,8 +161,10 @@ export default function LoginPage() {
       }
 
       // a brand-new account has nothing to trade yet: onboarding creates the
-      // paper account and asks for the attestations
-      const accounts = await api.get("/api/accounts").catch(() => []);
+      // paper account and asks for the attestations. `quiet` because a 401 on
+      // this *cosmetic* check must not send the browser back to the door with
+      // the token it has just been given.
+      const accounts = await api.get("/api/accounts", { quiet: true }).catch(() => []);
       const destination = Array.isArray(accounts) && accounts.length ? "/trade" : "/onboarding";
 
       setLeaving(destination === "/onboarding" ? "opening onboarding…" : "opening the terminal…");
