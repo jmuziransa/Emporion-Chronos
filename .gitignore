@@ -12,6 +12,8 @@ htmlcov/
 # Node
 node_modules/
 .next/
+# a throwaway jsdom harness for checking pages without a browser
+.domtest/
 out/
 dist/
 build/
