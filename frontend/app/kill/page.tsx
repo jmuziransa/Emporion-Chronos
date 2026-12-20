@@ -8,8 +8,9 @@
  * not honest.
  */
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import KillSwitchWidget from "@/components/KillSwitchWidget";
+import LiveCeremony from "@/components/LiveCeremony";
 import { api } from "@/lib/api";
 
 import AppShell from "@/components/AppShell";
@@ -17,15 +18,22 @@ export default function KillPage() {
   const [accounts, setAccounts] = useState<any[]>([]);
   const [accountId, setAccountId] = useState<number | null>(null);
 
-  useEffect(() => {
+  const reload = useCallback(() => {
     api.get("/api/accounts").then((rows) => {
       setAccounts(rows);
-      const saved = Number(window.localStorage.getItem("emporion.account"));
-      setAccountId(rows.some((a: any) => a.id === saved) ? saved : rows[0]?.id ?? null);
+      setAccountId((current) => (current && rows.some((a: any) => a.id === current)
+        ? current
+        : rows[0]?.id ?? null));
     }).catch(() => {
       window.location.href = "/login";
     });
   }, []);
+
+  useEffect(() => {
+    const saved = Number(window.localStorage.getItem("emporion.account"));
+    if (saved) setAccountId(saved);
+    reload();
+  }, [reload]);
 
   const account = accounts.find((a) => a.id === accountId);
 
@@ -55,6 +63,11 @@ export default function KillPage() {
                 </span>
               </div>
               <KillSwitchWidget accountId={accountId} />
+              {account.environment === "live" && (
+                <LiveCeremony accountId={account.id} label={account.label}
+                              livePermitted={Boolean(account.live_permitted)}
+                              onChanged={reload} />
+              )}
             </>
           ) : (
             <div className="empty">loading accounts…</div>

@@ -357,6 +357,13 @@ export default function TradePage() {
             <div className="panel" style={{ flex: "0 0 auto" }}>
               <header>Order entry</header>
               <div className="panel-body">
+                {account?.environment === "live" && !account.live_permitted && (
+                  <div className="error" style={{ fontSize: 11, marginBottom: 8 }}>
+                    live orders are locked on this account —{" "}
+                    <a href="/kill">earn live authorization</a> (checklist, code,
+                    cooling delay)
+                  </div>
+                )}
                 {accountId && (
                   <Ticket accountId={accountId} symbol={symbol}
                           onPlaced={() => setRefreshKey((k) => k + 1)} />

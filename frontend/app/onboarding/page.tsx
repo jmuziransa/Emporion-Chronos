@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, setToken } from "@/lib/api";
+import { api } from "@/lib/api";
 
 const RAILS = [
   ["allowlist", "only the instruments you allow — exits always pass"],
@@ -33,32 +33,19 @@ export default function OnboardingPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    // already onboarded? straight to the terminal
+    // already onboarded? straight to the terminal. Not signed in? the login
+    // screen owns credentials — this page used to sign a `trader@localhost`
+    // account up silently with a fixed password, which handed anyone who
+    // opened the URL an account with a password in the repository.
     api.get("/api/accounts").then((rows) => {
       if (rows.length) router.push("/trade");
-    }).catch(() => {
-      // not signed in yet — create the first account in one motion
-    });
+    }).catch(() => router.replace("/login"));
   }, [router]);
 
   async function create() {
     setBusy(true);
     setError(null);
     try {
-      // no session yet: the very first run signs up and creates the paper
-      // account in two steps — signup, then connect
-      let signup = false;
-      try {
-        await api.get("/api/auth/me");
-      } catch {
-        signup = true;
-      }
-      if (signup) {
-        const resp = await api.post("/api/auth/signup", {
-          email: "trader@localhost", password: "changeme-now-123",
-        });
-        setToken(resp.token);
-      }
       const account = await api.post("/api/accounts", {
         label, venue: "paper", environment: "paper",
       });
