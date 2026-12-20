@@ -63,5 +63,9 @@ assistance/market-trackers-data/
 # reference only, vendor-the-protocol rule (B5)
 assistance/mtapi/
 
-# crash dumps — never commit
-core
+# crash dumps — never commit. Anchored and named: an unanchored `core` also
+# matched backend/app/core/, which silently kept new modules in that package
+# (core/bootstrap.py, core/totp.py) out of every commit.
+/core
+core.[0-9]*
+*.core
