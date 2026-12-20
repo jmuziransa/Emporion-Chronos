@@ -145,6 +145,21 @@ gets `is_operator` when `EMPORION_ALLOW_FIRST_USER_OPERATOR` is on (compose
 defaults it on). Turn the switch off once that account exists — the flag is
 never granted automatically again.
 
+### 7a. Where the terminal shows this
+
+The API is the enforcement; the terminal must not be a place where a rule
+disappears. Every surface below exists because one of these rules was
+reachable by `curl` and invisible in the UI:
+
+| Surface | Shows |
+| --- | --- |
+| `/login` | `401 {rail: "2fa"}` opens the authenticator field and retries with `totp_code`; `429 {rail: "rate_limit"}` shows the wait and clears it of blame; `409` on signup says "sign in instead"; the first-signup operator notice says how to turn the flag off |
+| Settings → Security (`components/SecurityPanel.tsx`) | the account and its `is_operator`, 2FA enroll → verify → disable (a secret is kept only once a code proves it), the `auth_sessions` list with per-device revoke, every failure as `reason` + `remedy` |
+| Settings → Log out | `POST /api/auth/logout` first (server revoke), then the local token — the local clear happens even when the revoke cannot |
+| `/kill` (`components/LiveCeremony.tsx`) | the ceremony for live accounts: checklist, typed phrase (echoed back by the server, never guessed), code, `grants_at`, `confirm` disabled until the cooling delay elapses, and the 425 during the wait shown as the hours left |
+| `/trade` | a live account without authorization says "live orders are locked — earn live authorization" instead of leaving the user to a rejected order |
+| Kill switch widget | a **platform** switch is visible to everyone it stops, but only an operator is offered the release; a failed set/release shows its rail |
+
 ## 8. Tenant separation
 
 Where the API filters by owner, it filters by owner on **every** path, and the
