@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import logging
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, EmailStr, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -28,6 +28,7 @@ from sqlalchemy.orm import Session
 from ..core import totp
 from ..core.config import get_settings
 from ..core.db import get_db
+from ..core.ratelimit import client_key, get_auth_limiter
 from ..core.security import (create_access_token, hash_password, new_jti,
                              verify_password)
 from ..models.identity import AuthSession, User, utcnow
@@ -63,6 +64,22 @@ def _start_session(db: Session, user: User, device: str) -> dict:
             "token": token}
 
 
+def _throttled(key: str) -> None:
+    """Refuse before the password hash is even computed.
+
+    The limiter is checked *first* so a brute-force run costs the attacker
+    bandwidth rather than costing this process bcrypt rounds.
+    """
+    decision = get_auth_limiter().check(key)
+    if not decision.allowed:
+        raise HTTPException(429, detail=decision.detail,
+                            headers={"Retry-After": str(max(1, int(decision.retry_after_s + 0.999)))})
+
+
+def _record_failure(key: str) -> None:
+    get_auth_limiter().hit(key)
+
+
 @router.post("/signup", status_code=201)
 def signup(body: SignUpRequest, db: Session = Depends(get_db)) -> dict:
     settings = get_settings()
@@ -80,9 +97,20 @@ def signup(body: SignUpRequest, db: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/login")
-def login(body: LoginRequest, db: Session = Depends(get_db)) -> dict:
+def login(body: LoginRequest, request: Request,
+          db: Session = Depends(get_db)) -> dict:
+    """Password (and a code, when enrolled) → a session-backed token.
+
+    Failures are counted per address+client and refuse with rail
+    `rate_limit` once the window is full; a success clears the count, so an
+    attacker cannot lock a real user out by guessing at their address (§21).
+    """
+    key = client_key(request, str(body.email))
+    _throttled(key)
+
     user = db.scalars(select(User).where(User.email == body.email)).first()
     if not user or not verify_password(body.password, user.hashed_password):
+        _record_failure(key)
         raise HTTPException(401, "invalid credentials")
     if user.totp_secret:
         if not body.totp_code:
@@ -92,11 +120,13 @@ def login(body: LoginRequest, db: Session = Depends(get_db)) -> dict:
                 "remedy": "send the current code from your authenticator as totp_code",
             })
         if not totp.verify(user.totp_secret, body.totp_code):
+            _record_failure(key)
             raise HTTPException(401, detail={
                 "rail": "2fa",
                 "reason": "that code is not valid (the window is ±30 seconds)",
                 "remedy": "wait for the next code and try again",
             })
+    get_auth_limiter().clear(key)       # a real sign-in empties the window
     return _start_session(db, user, body.device)
 
 

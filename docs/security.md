@@ -56,6 +56,21 @@ than against itself.
 * `POST /api/auth/totp/disable` requires a current code.
 * `POST /api/auth/login` demands a code whenever the user has enrolled.
 
+## 3a. Credential throttling (§21)
+
+`POST /api/auth/login` counts **failures** per address+client
+(`core/ratelimit.py`, `client_key`). Ten wrong passwords inside five minutes
+is `429` with `rail: "rate_limit"`, a reason, a `Retry-After`, and the wait in
+the body — even when the next guess would have been right. A *successful*
+login clears the count, so an attacker cannot lock a real user out by guessing
+at their address; the bucket is address-scoped so one client cannot lock out
+an office behind a NAT.
+
+Sized by `EMPORION_AUTH_RATE_LIMIT_ATTEMPTS` (10),
+`EMPORION_AUTH_RATE_LIMIT_WINDOW_S` (300) and switched by
+`EMPORION_AUTH_RATE_LIMIT_ENABLED`. Tests: `tests/test_security_tokens.py`
+(the window, the slide, the clearing, and the disabled case).
+
 ## 4. The live-trading ceremony (§23.3)
 
 Two steps with a cooling delay between them, in `api/hardening.py`:
@@ -150,7 +165,11 @@ information either):
   inside the compose network, which is why it must never be published directly.
 * **At rest.** Postgres' encryption and the volume's keys belong to the
   operator's platform, not this process.
-* **Rate limiting.** Not implemented; the plan asks for it per-surface in §29.
-  Until then, put the API behind the edge's limiter.
+* **Rate limiting beyond authentication.** The credential surface is throttled
+  (§3 below); the rest of the API is not, and the plan asks for it per-surface
+  in §29. Until then, put the API behind the edge's limiter. The limiter's
+  window is also per process: one core process (what compose runs) means one
+  window; a multi-worker deployment must move it to Redis — `core/ratelimit.py`
+  exposes `check`/`hit`/`clear`, so that is a local change.
 * **Vendor SDKs.** `assistance/` is reference material, never imported
   (`scripts/check_manifest.py`, `THIRD-PARTY-NOTICES.md`).

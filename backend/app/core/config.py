@@ -48,6 +48,13 @@ class Settings(BaseSettings):
     # --- the hot store (Redis in prod; fakeredis when url is unset — B3)
     redis_url: str = ""
 
+    # --- credential-surface throttling (§21, §29): N failed attempts per
+    # window per address+client, then rail `rate_limit`. One process's window;
+    # a multi-worker deployment moves it to Redis (docs/security.md §9).
+    auth_rate_limit_enabled: bool = True
+    auth_rate_limit_attempts: int = 10
+    auth_rate_limit_window_s: int = 300
+
     # --- the browser (CORS): origins allowed to call the API directly.
     # Same-origin through the edge (D43) needs none of this; a frontend on a
     # different origin does. Comma-separated; empty means the local dev ports.

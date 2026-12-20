@@ -39,7 +39,10 @@ def _reset_bus():
     from app.engines.alerts import engine as alerts_engine
     from app import runtime
 
+    from app.core import ratelimit as ratelimit_mod
+
     events._BUS = events.EventBus()
+    ratelimit_mod.reset_auth_limiter()
     alerts_engine._ENGINE = alerts_engine.AlertEngine()
     # the hot store resets first (dropping the cached client — HotStore()
     # alone would wrap the same fakeredis and leak rings across tests);

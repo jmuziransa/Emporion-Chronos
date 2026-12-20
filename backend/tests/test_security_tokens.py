@@ -251,3 +251,88 @@ def _session(client, user, device="web"):
                                                 "device": device})
     assert resp.status_code == 200, resp.text
     return {"Authorization": f"Bearer {resp.json()['token']}"}
+
+
+# -- throttling (§21) -----------------------------------------------------------
+
+def test_login_refuses_after_the_window_fills(client, user):
+    """A wrong password is a guess; ten of them is a script."""
+    from app.core.config import get_settings
+
+    limit = get_settings().auth_rate_limit_attempts
+    for _ in range(limit):
+        resp = client.post("/api/auth/login", json={"email": user.email,
+                                                    "password": "wrong"})
+        assert resp.status_code == 401
+
+    refused = client.post("/api/auth/login", json={"email": user.email,
+                                                   "password": "password123"})
+    assert refused.status_code == 429                    # even the right password
+    detail = refused.json()["detail"]
+    assert detail["rail"] == "rate_limit" and detail["remedy"]
+    assert int(refused.headers["Retry-After"]) >= 1
+
+
+def test_the_window_is_per_address_and_client(client, user):
+    """A noisy client cannot lock out everybody at a shared address."""
+    from app.core.config import get_settings
+
+    limit = get_settings().auth_rate_limit_attempts
+    for _ in range(limit + 1):
+        client.post("/api/auth/login", json={"email": user.email, "password": "wrong"})
+
+    other = client.post("/api/auth/login", json={"email": "someone-else@example.com",
+                                                 "password": "wrong"})
+    assert other.status_code == 401                       # their own bucket, not the lock
+
+
+def test_a_successful_login_clears_the_count(client, user):
+    from app.core.config import get_settings
+
+    limit = get_settings().auth_rate_limit_attempts
+    for _ in range(limit - 1):
+        client.post("/api/auth/login", json={"email": user.email, "password": "wrong"})
+
+    assert client.post("/api/auth/login", json={"email": user.email,
+                                                "password": "password123"}).status_code == 200
+    # the window is empty again: a full run of failures is needed to lock it
+    for _ in range(limit - 1):
+        client.post("/api/auth/login", json={"email": user.email, "password": "wrong"})
+    assert client.post("/api/auth/login", json={"email": user.email,
+                                                "password": "password123"}).status_code == 200
+
+
+def test_the_window_slides(monkeypatch):
+    """The unit, without HTTP: an entry older than the window stops counting."""
+    from app.core.ratelimit import SlidingWindowLimiter
+
+    now = {"t": 0.0}
+    limiter = SlidingWindowLimiter(limit=2, window_s=60, clock=lambda: now["t"])
+    assert limiter.hit("k").allowed
+    assert not limiter.hit("k").allowed                    # second failure fills it
+    now["t"] = 61
+    assert limiter.check("k").allowed                      # the window moved past both
+    limiter.hit("k")
+    decision = limiter.check("k")
+    assert decision.allowed and decision.attempts == 1
+
+
+def test_retry_after_counts_down():
+    from app.core.ratelimit import SlidingWindowLimiter
+
+    now = {"t": 100.0}
+    limiter = SlidingWindowLimiter(limit=1, window_s=30, clock=lambda: now["t"])
+    limiter.hit("k")
+    now["t"] = 110.0
+    decision = limiter.check("k")
+    assert not decision.allowed and 19.0 <= decision.retry_after_s <= 21.0
+
+
+def test_a_disabled_limiter_still_answers(monkeypatch):
+    from app.core.config import get_settings
+    from app.core import ratelimit
+
+    monkeypatch.setattr(get_settings(), "auth_rate_limit_enabled", False)
+    ratelimit.reset_auth_limiter()
+    for _ in range(get_settings().auth_rate_limit_attempts + 5):
+        assert ratelimit.get_auth_limiter().hit("k").allowed
