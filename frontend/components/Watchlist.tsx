@@ -47,19 +47,25 @@ export default function Watchlist({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // `useCallback` inside the effect below was an **invalid hook call**: it
+  // threw the moment the list had a symbol in it, which took the whole trade
+  // screen down (a blank page, indistinguishable from being logged out). The
+  // poller is a hook of this component, so it is declared here.
+  const loadQuotes = useCallback(async () => {
+    if (!watch.length) return;
+    try {
+      const rows = await api.get(
+        `/api/market/quotes?symbols=${encodeURIComponent(watch.join(","))}`);
+      setQuotes(Object.fromEntries(rows.map((r: any) => [r.symbol, r])));
+    } catch { /* the next poll brings it back */ }
+  }, [watch]);
+
   useEffect(() => {
     if (!watch.length) return;
-    const load = useCallback(async () => {
-      try {
-        const rows = await api.get(
-          `/api/market/quotes?symbols=${encodeURIComponent(watch.join(","))}`);
-        setQuotes(Object.fromEntries(rows.map((r: any) => [r.symbol, r])));
-      } catch { /* the next poll brings it back */ }
-    }, [watch]);
-    load();
-    const t = setInterval(load, 3000);
+    loadQuotes();
+    const t = setInterval(loadQuotes, 3000);
     return () => clearInterval(t);
-  }, [watch]);
+  }, [loadQuotes, watch.length]);
 
   function persist(next: string[]) {
     setWatch(next);
@@ -113,15 +119,20 @@ export default function Watchlist({
       </div>
 
       {shown.map((sym) => {
+        // A symbol with no quote yet is *absent*, not a zero — and `q?.stale`
+        // is undefined for it, which used to fall through to `q.bid` and throw
+        // out of the whole screen (the terminal blanked instead of showing one
+        // symbol without a price).
         const q = quotes[sym];
-        const spread = q && q.bid != null && q.ask != null ? q.ask - q.bid : null;
+        const priced = Boolean(q) && !q.stale;
+        const spread = priced && q.bid != null && q.ask != null ? q.ask - q.bid : null;
         return (
           <div key={sym}
                className={`watch-item ${sym === selected ? "selected" : ""}`}
                onClick={() => onSelect(sym)}
-               title={q?.stale ? "no tick yet — the symbol has no live price" : `${sym}`}>
+               title={priced ? `${sym}` : "no tick yet — the symbol has no live price"}>
             <span className="sym">{sym}</span>
-            {q?.stale ? (
+            {!priced ? (
               <span className="stale">—</span>
             ) : (() => {
               // market convention digits: indices/metals · JPY-class · forex

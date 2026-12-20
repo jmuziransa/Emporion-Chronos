@@ -70,7 +70,8 @@ async function request(method: string, path: string, body?: unknown): Promise<an
   // which is why a wrong password looked like a broken login.
   if (resp.status === 401 && !path.startsWith("/api/auth/")
       && typeof window !== "undefined") {
-    window.location.href = "/login";
+    // say why the door reopened; a silent bounce looks like a bug
+    window.location.href = `/login?expired=${encodeURIComponent(path)}`;
   }
   const text = await resp.text();
   const data = text ? JSON.parse(text) : null;

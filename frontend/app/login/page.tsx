@@ -24,7 +24,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ApiError, api, fieldErrors, getToken, messageOf, setToken } from "@/lib/api";
+import { ApiError, api, clearToken, fieldErrors, getToken, messageOf, setToken } from "@/lib/api";
 
 type Mode = "signin" | "signup";
 type Field = "email" | "password" | "confirm" | "totp";
@@ -52,6 +52,18 @@ export default function LoginPage() {
     totp: useRef<HTMLInputElement | null>(null),
   };
 
+  // The API sends you here when it rejects the token; say so, and show which
+  // call it was, instead of appearing for no reason.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const expired = params.get("expired");
+    if (expired) {
+      setProblems({
+        notice: `your session ended on ${expired.startsWith("/api/") ? expired : "the terminal"} — sign in again`,
+      });
+    }
+  }, []);
+
   // Already signed in? the door is not where you are going. The form renders
   // first — a static "checking your session…" screen is a dead end if the
   // bundle is slow, and the redirect wins the race anyway.
@@ -59,7 +71,7 @@ export default function LoginPage() {
     if (!getToken()) return;
     api.get("/api/auth/me")
       .then(() => window.location.replace("/trade"))
-      .catch(() => { /* a stale token: sign in again */ });
+      .catch(() => clearToken());   // a rejected token is not a session: drop it
   }, []);
 
   useEffect(() => { inputs.email.current?.focus(); }, [mode]);   // eslint-disable-line react-hooks/exhaustive-deps
