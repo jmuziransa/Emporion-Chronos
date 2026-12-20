@@ -45,6 +45,31 @@ def relay(runtime, db):
 
 
 @pytest.fixture()
+def empty_venue_book(monkeypatch):
+    """A venue whose own book genuinely lacks the platform's position.
+
+    The paper adapter is now hydrated from the record, so a *paper* position the
+    venue never filled cannot exist as far as the adapter is concerned. These
+    tests are about the correction direction, not about hospitality: patch the
+    hydration so the venue answers "flat", which is the case being corrected.
+    """
+    from app import runtime as runtime_mod
+
+    def _no_positions(self, db, account_id):
+        return []
+
+    def _no_orders(self, db, account_id):
+        return []
+
+    monkeypatch.setattr(runtime_mod.Runtime, "_position_rows", _no_positions)
+    monkeypatch.setattr(runtime_mod.Runtime, "_working_order_rows", _no_orders)
+    rt = runtime_mod.get_runtime()
+    if hasattr(rt, "_adapters"):
+        rt._adapters.clear()
+    return True
+
+
+@pytest.fixture()
 def engine(runtime):
     return ReconciliationEngine(runtime)
 
@@ -110,7 +135,8 @@ def test_venue_truth_wins_one_directionally(db, hot, relay, engine, account):
     assert corrections and corrections[0].payload["platform"] == 5.0
 
 
-def test_platform_only_position_closes_to_venue(db, hot, engine, account):
+def test_platform_only_position_closes_to_venue(db, hot, engine, account, empty_venue_book,
+                                                runtime):
     """The venue does not have the position, so the platform does not either:
     one-directional means flat-on-the-venue wins."""
     _seed_price(hot)
@@ -191,9 +217,33 @@ def test_run_cycle_covers_every_account(db, hot, relay, engine, account, user, p
     assert db.query(ReconciliationEvent).count() == 2
 
 
+def test_paper_book_survives_a_restart(db, hot, account):
+    """The bug this replaced: the paper adapter kept its book in memory, so a
+    restart made `venue_truth()` empty and the reconciler — which obeys the
+    venue — closed every open position and recorded a divergence. The adapter
+    is hydrated from the record now, so a fresh runtime sees the same book."""
+    _seed_price(hot)
+    first = Runtime()
+    assert first.relay(db).submit(build_intent(
+        account_id=account.id, instrument="EURUSD", side="buy", type="market",
+        quantity=1.0, surface="ticket")).ok
+    db.commit()
+
+    # a deploy: a brand-new runtime, an empty adapter cache, the same record
+    restarted = Runtime()
+    result = ReconciliationEngine(restarted).reconcile_account(db, account)
+    db.commit()
+
+    assert result["positions_closed"] == 0
+    assert result["positions_corrected"] == 0
+    assert result["disagree"] is False
+    position = db.query(Position).filter(Position.instrument == "EURUSD").one()
+    assert position.status == "open" and position.qty == 1.0
+
+
 # -- the API face (§24.2 on demand) -------------------------------------------
 
-def test_reconciliation_api(db, client_factory, account, hot, relay, engine):
+def test_reconciliation_api(db, client_factory, account, hot, relay, engine, empty_venue_book):
     client, auth = client_factory
     _seed_price(hot)
     position = Position(account_id=account.id, instrument="GBPUSD", qty=2.0,

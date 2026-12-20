@@ -13,7 +13,7 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
 from ..core.db import get_db
-from ..engines.replay import TIMEFRAMES, ReplayEngine
+from ..engines.replay import ReplayEngine
 from ..models.identity import User
 from ..models.practice import ReplaySession
 from .deps import get_current_user

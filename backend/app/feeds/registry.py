@@ -17,7 +17,6 @@ feed's own account of itself — live, degraded, or error, with its note.
 
 from __future__ import annotations
 
-import asyncio
 import threading
 import time
 from typing import Any

@@ -4,6 +4,12 @@
  * D8's kill switch — both switches, one tap each, always visible. Setting
  * either is immediate; the reason is asked for; releasing is as
  * deliberate as setting (§24.1).
+ *
+ * The two scopes are not equal. An **account** switch is the account owner's
+ * (this panel's buttons). A **platform** switch halts every user, so setting
+ * or releasing it is an operator action (§23.5) — a non-operator sees the
+ * switch (it is affecting them) but cannot release it, and is told why
+ * rather than meeting a bare 403.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -18,6 +24,8 @@ export default function KillSwitchWidget({ accountId, onChanged }: {
   accountId: number | null; onChanged?: () => void;
 }) {
   const [switches, setSwitches] = useState<Switch[]>([]);
+  const [isOperator, setIsOperator] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<null | { level: string; scope: number | null; kind: "stop" | "flatten" }>(null);
   const [reason, setReason] = useState("");
 
@@ -29,22 +37,44 @@ export default function KillSwitchWidget({ accountId, onChanged }: {
   }, []);
   useEffect(() => { load(); }, [load]);
 
+  useEffect(() => {
+    // the operator flag decides whether the platform row is actionable
+    api.get("/api/auth/me")
+      .then((me) => setIsOperator(Boolean(me?.is_operator)))
+      .catch(() => setIsOperator(false));
+  }, []);
+
   async function set(kind: "stop" | "flatten", level: string, scope: number | null) {
-    await api.post("/api/kill", {
-      level, scope_id: scope,
-      stop_intents: kind === "stop",
-      flatten: kind === "flatten",
-      reason: reason || (kind === "stop" ? "manual stop from the terminal" : "manual flatten from the terminal"),
-    });
-    setConfirming(null);
-    setReason("");
-    await load();
-    onChanged?.();
+    setError(null);
+    try {
+      await api.post("/api/kill", {
+        level, scope_id: scope,
+        stop_intents: kind === "stop",
+        flatten: kind === "flatten",
+        reason: reason || (kind === "stop" ? "manual stop from the terminal" : "manual flatten from the terminal"),
+      });
+      setConfirming(null);
+      setReason("");
+      await load();
+      onChanged?.();
+    } catch (err: any) {
+      // §48.9: a refusal names its rail and its remedy — never a bare code
+      const r = err?.rejection;
+      setError(r ? `${r.reason}${r.remedy ? ` — ${r.remedy}` : ""}` : String(err?.message ?? err));
+      setConfirming(null);
+    }
   }
 
   async function clear(sw: Switch) {
-    await api.post("/api/kill/clear", { level: sw.level, scope_id: sw.scope_id });
-    await load();
+    setError(null);
+    try {
+      await api.post("/api/kill/clear", { level: sw.level, scope_id: sw.scope_id });
+      await load();
+      onChanged?.();
+    } catch (err: any) {
+      const r = err?.rejection;
+      setError(r ? `${r.reason}${r.remedy ? ` — ${r.remedy}` : ""}` : String(err?.message ?? err));
+    }
   }
 
   const active = switches.filter((s) => s.stop_intents || s.flatten);
@@ -57,9 +87,15 @@ export default function KillSwitchWidget({ accountId, onChanged }: {
           {sw.stop_intents && <span> · new intents stopped</span>}
           {sw.flatten && <span> · flattening</span>}
           {sw.reason && <div className="dim">“{sw.reason}”</div>}
-          <button style={{ marginTop: 6, width: "100%" }} onClick={() => clear(sw)}>
-            Release {sw.level} switch
-          </button>
+          {sw.level === "platform" && !isOperator ? (
+            <div className="faint" style={{ marginTop: 6, fontSize: 11 }}>
+              set by an operator — releasing it is an operator action
+            </div>
+          ) : (
+            <button style={{ marginTop: 6, width: "100%" }} onClick={() => clear(sw)}>
+              Release {sw.level} switch
+            </button>
+          )}
         </div>
       ))}
 
@@ -75,6 +111,8 @@ export default function KillSwitchWidget({ accountId, onChanged }: {
           </button>
         </div>
       )}
+
+      {error && <div className="error" style={{ marginTop: 6 }}>{error}</div>}
 
       {confirming && (
         <div className="card" style={{ margin: 0, padding: 10 }}>

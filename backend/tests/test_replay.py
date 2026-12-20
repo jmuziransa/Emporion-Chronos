@@ -13,7 +13,7 @@ from app.engines.backtest import CostModel
 from app.engines.replay import ReplayEngine
 from app.main import app
 from app.models.journal import JournalEntry
-from app.models.market import Bar, Instrument
+from app.models.market import Bar
 from app.models.practice import ReplaySession
 from app.models.trading import Account, Fill, Order, Venue
 

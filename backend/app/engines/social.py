@@ -15,7 +15,6 @@ rot (§37.7)."""
 
 from __future__ import annotations
 
-import math
 from datetime import datetime, timedelta
 from typing import Any
 
@@ -27,7 +26,7 @@ from ..engines.certificates import build_certificate, verify_certificate
 from ..models.identity import User, utcnow
 from ..models.journal import JournalEntry
 from ..models.market import Bar, Instrument
-from ..models.social import (ChatMembership, ChatMessage, ChatRoom, Idea,
+from ..models.social import (ChatMessage, ChatRoom, Idea,
                              IdeaEngagement, IdeaOutcome, ModerationAction,
                              ProfileFollower, TraderProfile)
 from ..models.trading import Account

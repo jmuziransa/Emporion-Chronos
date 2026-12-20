@@ -82,7 +82,6 @@ def test_pool_converges_the_target_through_the_relay(db, hot, user, account):
     assert bot.last_target == 0.5
 
     # the bot's decision is on its own stream topic (§14's observability)
-    from app.core.events import get_bus
 
     # converging again submits nothing new (target reached)
     summary = BotPool(pool_runtime()).run_cycle(db)

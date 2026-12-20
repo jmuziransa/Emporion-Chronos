@@ -1,11 +1,21 @@
 fastapi>=0.128
+# uvicorn[standard] extra + websockets: the MT5 bridge (§15) is a WebSocket
+# service. Plain uvicorn without a WS implementation accepts the handshake
+# route but closes every socket with "no supported WebSocket library", which
+# is exactly the failure a fleet owner would blame on the terminal.
 uvicorn>=0.44
+websockets>=13.0
 pydantic>=2.12
 pydantic-settings>=2.13
 sqlalchemy>=2.1
 pyjwt>=2.10
 passlib>=1.7
 bcrypt>=4.0
+# The vault (§56) is Fernet: AES-CBC + HMAC. It was imported by
+# core/vault.py and declared nowhere, so a clean `pip install -r
+# requirements.txt` produced a core whose *every* credential path raised
+# ModuleNotFoundError — including the test suite's first fixture.
+cryptography>=42.0
 python-multipart>=0.0.20
 sse-starlette>=2.0
 email-validator>=2.0
@@ -15,3 +25,7 @@ httpx>=0.28
 numpy>=1.26
 pyarrow>=15
 duckdb>=1.0
+
+# Test/lint dependencies live in requirements-dev.txt so a production image
+# never ships pytest. The suite installs them with
+#   pip install -r requirements-dev.txt

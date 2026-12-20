@@ -94,21 +94,44 @@ external service is an environment decision (`NEXT_PUBLIC_API_URL`,
 | `frontend/` | The terminal: Next.js app — the trade screen (first page), Insights, chart trading, ticket, DOM, panels, editor, dashboards |
 | `monitoring/worldmonitor/` | WorldMonitor vendored **unmodified** at the pinned mirror commit (Plan §16.3, Appendix H D52) — the Monitoring surface; never patched, only re-synced |
 | `assistance/` | Reference repositories pulled whole for study and code-picking (LuxAlgo portfolio, venue SDKs, borrowing-guide projects) |
-| `docs/` | Architecture, roadmap, decisions register, runbooks, feeds wiring |
+| `docs/` | Architecture, roadmap, decisions register, runbooks, feeds wiring, and `security.md` (what is enforced, where) |
 | `scripts/` | `calc_v5.py` and friends — every numeric claim in the plan, computed |
 | `.github/workflows/` | CI: backend tests, golden snapshots, build manifest check |
 
 ## Quickstart
 
-**Docker (one command):**
+**Docker (one command, three secrets):**
 
 ```bash
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"     # → EMPORION_SECRET_KEY
+cd backend && python -c "from app.core.vault import Vault; print(Vault.generate_key())"
+cd ..                                                            # → EMPORION_VAULT_KEY
 docker compose up --build
 # frontend  → http://localhost:3000  (lands on /trade)
 # backend   → http://localhost:8000  (docs at /docs)
 # sidecar   → http://localhost:7777  (localhost-only)
 # worldmonitor (monitor profile) → http://localhost:3080
 ```
+
+Compose refuses to start without those two keys, and so does the app: a
+deployment that forgot them is a deployment whose tokens a laptop can forge and
+whose venue credentials have nowhere to be sealed (see `docs/security.md`).
+
+**First run** — nothing is seeded by hand. On boot the core creates the venue
+rows and the core instrument set (`core/bootstrap.py`), so the first thing you
+see after signing up is a ticket that works:
+
+| Step | Call | What exists after |
+| --- | --- | --- |
+| 1 | `POST /api/auth/signup` | the account, and — when `EMPORION_ALLOW_FIRST_USER_OPERATOR` is on — the operator flag |
+| 2 | `GET /api/venues` | `paper` (default) plus a row per registered adapter |
+| 3 | `GET /api/market/instruments` | EURUSD, GBPUSD, USDJPY, XAUUSD, US30, BTCUSD |
+| 4 | `POST /api/accounts` → `PATCH …/attestations` | a paper account, read-only until attested |
+| 5 | `POST /api/accounts/{id}/orders` | a fill, a position, a journal entry, an audit event |
+
+`python -m app.core.bootstrap` runs the same seed explicitly (CI does exactly
+this on an empty database every push: the `first-run` job).
 
 **No Docker (backend only):**
 
@@ -118,13 +141,28 @@ pip install -r requirements.txt
 ./run.sh            # uvicorn app.main:app --reload
 ```
 
-**Tests:**
+**Tests and lint:**
 
 ```bash
-cd backend && python -m pytest -q          # 258 tests
-cd sidecar && node --test                  # 10 tests
-cd frontend && npm run build               # 16 routes
+cd backend
+pip install -r requirements-dev.txt        # pytest, pytest-asyncio, ruff
+ruff check app tests                       # undefined names, unused imports
+python -m pytest -q                        # 378 tests, 3 skips (vendored core absent)
+cd ../sidecar && node --test               # 10 tests
+cd ../frontend && npm ci && npm run build  # 14 routes
 ```
+
+To click through the terminal against a live core, run `npm run dev` in
+`frontend` (it proxies `/api/*` to `EMPORION_API_URL`, `http://localhost:8000`
+by default, so the browser sees one origin). Do not run `npm run build` while
+`next dev` is serving the same `.next` directory — the build overwrites the
+dev server's manifests and every page starts answering 500 until `.next` is
+removed and the server restarted.
+
+The three skipped tests are the sidecar's validate/backtest path: it needs the
+vendored, unmodified PineTS core at `assistance/PineTS/dist/pinets.dev.cjs`
+(D30), which CI builds and a bare checkout does not have. They skip with that
+reason rather than failing as if the glue broke.
 
 The core runs on SQLAlchemy 2.0 — Postgres in production (compose), SQLite in
 the test harness — and the hot store runs on Redis in production, fakeredis in

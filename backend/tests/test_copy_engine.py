@@ -8,7 +8,6 @@ import time
 import pytest
 
 from app.engines.copying import CopyEngine
-from app.engines.copying.engine import UNITS_PER_LOT
 from app.engines.relay.relay import build_intent
 from app.models.copying import CopyEvent, CopyShadow, CopierLog
 from app.models.trading import Order, Position
@@ -134,7 +133,7 @@ def test_incremental_diff_only_submits_the_change(db, hot, engine, copy_group, p
     db.commit()
 
     _leader_buy(db, hot, leader, qty=1.0)
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
     assert _follower_position(db, follower)["EURUSD"] == pytest.approx(0.4)
 
@@ -160,7 +159,7 @@ def test_leader_flat_closes_the_follower(db, hot, engine, copy_group, pair):
     db.commit()
 
     _leader_buy(db, hot, leader, qty=1.0)
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
     assert _follower_position(db, follower)["EURUSD"] == pytest.approx(1.0)
 
@@ -171,6 +170,7 @@ def test_leader_flat_closes_the_follower(db, hot, engine, copy_group, pair):
     db.commit()
 
     assert _follower_position(db, follower).get("EURUSD", 0.0) == pytest.approx(0.0)
+    assert summary["halts"] == 0 and summary["deferred_failed"] == 0
     shadow = db.query(CopyShadow).one()
     assert shadow.target_qty == 0.0 and shadow.shadow_qty == pytest.approx(0.0)
 
@@ -187,7 +187,7 @@ def test_external_trade_on_follower_halts_the_leg(db, hot, engine, copy_group, p
         "lot_refiner": {"min_lots": 0.0, "max_lots": 0.0}}
     db.commit()
     _leader_buy(db, hot, leader, qty=1.0)
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
 
     # a manual trade lands on the follower (outside the engine)
@@ -247,7 +247,7 @@ def test_resync_asks_then_batches(db, hot, engine, copy_group, pair):
         "lot_refiner": {"min_lots": 0.0, "max_lots": 0.0}}
     db.commit()
     _leader_buy(db, hot, leader, qty=1.0)
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
 
     # external drift halts the leg
@@ -255,7 +255,7 @@ def test_resync_asks_then_batches(db, hot, engine, copy_group, pair):
     get_runtime().relay(db).submit(build_intent(
         account_id=follower.id, instrument="EURUSD", side="buy",
         type="market", quantity=0.2, surface="ticket"))
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
     assert copy_group.legs[0].state == "halted"
 
@@ -285,7 +285,7 @@ def test_rebase_preserves_deviation_as_baseline(db, hot, engine, copy_group, pai
         "lot_refiner": {"min_lots": 0.0, "max_lots": 0.0}}
     db.commit()
     _leader_buy(db, hot, leader, qty=1.0)
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
 
     # external drift + halt, then the owner accepts the deviation
@@ -293,7 +293,7 @@ def test_rebase_preserves_deviation_as_baseline(db, hot, engine, copy_group, pai
     get_runtime().relay(db).submit(build_intent(
         account_id=follower.id, instrument="EURUSD", side="buy",
         type="market", quantity=0.2, surface="ticket"))
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
     assert copy_group.legs[0].state == "halted"
 
@@ -312,7 +312,7 @@ def test_rebase_preserves_deviation_as_baseline(db, hot, engine, copy_group, pai
 
     # the leader's next change moves the follower by the delta only
     _leader_buy(db, hot, leader, qty=0.5)
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
     assert _follower_position(db, follower)["EURUSD"] == pytest.approx(0.6 + 0.2)
     kinds = [e.kind for e in db.query(CopyEvent).all()]
@@ -360,7 +360,7 @@ def test_crash_recovery_resumes_from_tables(db, hot, engine, copy_group, pair):
         "lot_refiner": {"min_lots": 0.0, "max_lots": 0.0}}
     db.commit()
     _leader_buy(db, hot, leader, qty=1.0)
-    engine.cycle_group(db, copy_group)
+    summary = engine.cycle_group(db, copy_group)
     db.commit()
 
     # the "crash": a brand-new engine over the same runtime

@@ -10,6 +10,7 @@ through a human's confirm, never a direct relay call."""
 
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -17,11 +18,13 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from ..core.config import get_settings
 from ..core.db import get_db
-from ..engines.assistant import CAN_DO, CANNOT_DO, apply_suggestion, assist
+from ..engines.assistant import apply_suggestion, assist
 from ..engines.library import (diff_versions, fork, graph, rollback,
                                save_version)
 from ..engines.notebooks import QUERY_BUDGET, SECONDS_BUDGET, run_notebook
+from ..sidecar_client import SidecarClient, SidecarError
 from ..models.identity import User
 from ..models.library import Notebook, Script, ScriptVersion
 from .deps import get_current_user
@@ -277,3 +280,124 @@ def run(notebook_id: int, user: User = Depends(get_current_user),
     run = run_notebook(db, row, archive)
     return {"run_id": run.id, "queries": run.queries, "seconds": run.seconds,
             "over_budget": run.over_budget, "outputs": run.outputs}
+
+
+# -- the Pine surfaces (§13, §29.5's worked example) ------------------------------
+#
+# The sidecar has served /pine/validate and /pine/backtest since Phase 0.5 and
+# nothing in the product called it: `SidecarClient` was imported only by tests,
+# and Strategy Lab's Pine path used the Python backtester instead. These two
+# routes are the wiring — the same envelopes the sidecar documents, with the
+# core's cost model still applied by `engines/backtest.py` where a backtest is
+# a platform backtest rather than a headless Pine run.
+
+class PineValidateRequest(BaseModel):
+    source: str
+    version: int = 6
+
+
+class PineBacktestRequest(BaseModel):
+    source: str = ""
+    script_id: int | None = None
+    version_id: int | None = None
+    symbol: str = "EURUSD"
+    timeframe: str = "H1"
+    limit: int = 300
+    inputs: dict = {}
+
+
+def _sidecar() -> SidecarClient:
+    settings = get_settings()
+    return SidecarClient(timeout=settings.sidecar_timeout_s)
+
+
+@router.post("/pine/validate")
+def validate_pine(body: PineValidateRequest,
+                  user: User = Depends(get_current_user)) -> dict[str, Any]:
+    """The editor's first pass (§51.1): syntax errors with line and column,
+    straight from the unmodified PineTS core, never guessed at."""
+    try:
+        body_result = _sidecar().validate(body.source, version=body.version)
+    except SidecarError as exc:
+        raise HTTPException(503, detail={
+            "rail": "sidecar",
+            "reason": str(exc),
+            "remedy": ("start the Node sidecar (docker compose brings it up as a "
+                       "service) and build the PineTS core: cd assistance/PineTS && "
+                       "npm ci && npm run build:dev:cjs"),
+        })
+    return {"ok": body_result.get("ok", False),
+            "errors": body_result.get("errors", []),
+            "warnings": body_result.get("warnings", []),
+            "engine": "pinets (sidecar)"}
+
+
+def _candles(symbol: str, timeframe: str, limit: int) -> list[dict[str, Any]]:
+    """Candles for the sidecar, from the same two stores the chart reads."""
+    from ..core.hotstore import get_hotstore
+
+    hot = get_hotstore().last_bars(symbol, timeframe, limit)
+    out = []
+    for bar in hot:
+        ts = bar.get("bar_ts")
+        try:
+            stamp = datetime.fromisoformat(str(ts)).timestamp()
+        except (TypeError, ValueError):
+            continue
+        out.append({"timestamp": int(stamp * 1000), "open": float(bar["open"]),
+                    "high": float(bar["high"]), "low": float(bar["low"]),
+                    "close": float(bar["close"]), "volume": float(bar.get("volume") or 0.0)})
+    return out
+
+
+@router.post("/pine/backtest")
+def pine_backtest(body: PineBacktestRequest,
+                  user: User = Depends(get_current_user),
+                  db: Session = Depends(get_db)) -> dict[str, Any]:
+    """A headless Pine run over real candles (§13.4).
+
+    The envelope is the sidecar's, plus the provenance the terminal shows: where
+    the candles came from, how many there were, and the truth label. When the
+    candles are not there the answer is "no data", not a fabricated series.
+    """
+    source = body.source
+    if not source and body.script_id is not None:
+        script = _own_script(db, user, body.script_id)
+        version = db.get(ScriptVersion, script.current_version_id)
+        if version is None:
+            raise HTTPException(422, "that script has no saved version to run")
+        source = version.source
+    if not source.strip():
+        raise HTTPException(422, detail={
+            "rail": "pine", "reason": "no source to run",
+            "remedy": "send `source`, or the id of a saved script",
+        })
+
+    from ..api.market import TIMEFRAMES
+
+    if body.timeframe not in TIMEFRAMES:
+        raise HTTPException(422, f"timeframe must be one of {TIMEFRAMES}")
+    limit = max(50, min(int(body.limit), 2000))
+    candles = _candles(body.symbol, body.timeframe, limit)
+    if not candles:
+        raise HTTPException(422, detail={
+            "rail": "data",
+            "reason": f"no {body.timeframe} candles for {body.symbol} in the hot store",
+            "remedy": ("let the feed run, or import history: the chart reads the same "
+                       "two stores this route does"),
+        })
+    try:
+        result = _sidecar().backtest(source, candles, body.inputs or None)
+    except SidecarError as exc:
+        raise HTTPException(503, detail={
+            "rail": "sidecar", "reason": str(exc),
+            "remedy": "start the Node sidecar and build the PineTS core (docs/feeds.md)",
+        })
+    return {"result": result,
+            "provenance": {"symbol": body.symbol, "timeframe": body.timeframe,
+                           "candles": len(candles), "source": "hot-store",
+                           "engine": "pinets (sidecar)",
+                           "truth_label": "simulated",
+                           "note": ("a headless Pine run over recorded candles — it is "
+                                    "not a platform backtest (no cost model, no "
+                                    "walk-forward); use /api/strategies/backtest for that")}}

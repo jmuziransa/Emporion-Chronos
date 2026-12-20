@@ -59,6 +59,12 @@ def _relay_for(db: Session) -> Relay:
 
 def _account_out(db: Session, account: Account) -> dict[str, Any]:
     venue = db.get(Venue, account.venue_id)
+    # §23.3: a live authorization decays after 180 days of inactivity and must
+    # be renewed. Checked on read, so a stale `live_permitted=True` can never
+    # outlive the ceremony that granted it.
+    from .hardening import decay_live_authorization
+
+    decay_live_authorization(db, account)
     open_positions = db.scalars(select(Position).where(
         Position.account_id == account.id, Position.status == "open")).all()
     return {
@@ -207,6 +213,12 @@ class OrderRequest(BaseModel):
     surface: str = "ticket"         # ticket | chart | pine | bot | copy | agent | kill
     source_ref: str | None = None
     client_order_id: str | None = None
+    # §48.10/§48.11: attached protections. Only a venue whose declaration
+    # says it supports them may receive them — otherwise the ticket is
+    # refused with the capability named, not silently ignored.
+    sl: float | None = None
+    tp: float | None = None
+    trailing: float | None = None
 
 
 ATTESTATION_REQUIRED = {  # §44.2: which attestations gate which surfaces
@@ -216,10 +228,19 @@ ATTESTATION_REQUIRED = {  # §44.2: which attestations gate which surfaces
 }
 
 
-def _reject(code: int, rail: str, reason: str, remedy: str) -> HTTPException:
+def _reject(code: int, rail: str, reason: str, remedy: str,
+            *, fields: list[str] | None = None) -> HTTPException:
     """§48.9's rejection catalog: every rejection names its rail, its
-    reason, and its remedy — a rejection without a remedy is a dead end."""
-    return HTTPException(code, detail={"rail": rail, "reason": reason, "remedy": remedy})
+    reason, and its remedy — a rejection without a remedy is a dead end.
+
+    `fields` is the machine-readable half: the ticket greys out exactly these
+    controls instead of guessing from a prose reason (§45.2's
+    disable-and-say-why rule needs the name of the thing to disable).
+    """
+    detail: dict[str, Any] = {"rail": rail, "reason": reason, "remedy": remedy}
+    if fields:
+        detail["fields"] = fields
+    return HTTPException(code, detail=detail)
 
 
 @router.post("/accounts/{account_id}/orders", status_code=201)
@@ -240,8 +261,31 @@ def place_order(account_id: int, body: OrderRequest,
             raise _reject(403, "attestation", why,
                           "Enable the corresponding attestation in the account settings")
 
+    # §45.2's disable-and-say-why rule, enforced against the venue's real
+    # declaration: the paper venue does not implement OCO/trailing stops, and
+    # advertising "emulated" without the logic was a truth-label violation
+    protective = {"sl": body.sl, "tp": body.tp, "trailing": body.trailing}
+    requested = {k: v for k, v in protective.items() if v is not None}
+    if requested:
+        venue = db.get(Venue, account.venue_id)
+        declaration = get_adapter_registry().declaration(venue.slug) if venue else None
+        supports = bool(declaration) and (
+            (declaration.get("attached_protections") or declaration.get("oco") == "native")
+            and (body.trailing is None or declaration.get("trailing_stops") == "native"))
+        if not supports:
+            raise _reject(
+                422, "capability",
+                f"the {venue.slug if venue else 'venue'} venue does not support attached "
+                f"{'/'.join(sorted(requested))} on this order",
+                "place the entry first and then a separate stop/limit order (exits are "
+                "always allowed), or connect a venue whose declaration supports "
+                "attached protections",
+                fields=sorted(requested))
+
     kwargs = body.model_dump()
     kwargs.pop("client_order_id", None)
+    for key in ("sl", "tp", "trailing"):
+        kwargs.pop(key, None)
     if body.client_order_id:
         kwargs["client_order_id"] = body.client_order_id
     intent = build_intent(account_id=account.id, **kwargs)
@@ -411,7 +455,18 @@ def _kill_row(db: Session, level: str, scope_id: int | None) -> KillSwitch:
 @router.get("/kill")
 def kill_state(user: User = Depends(get_current_user),
                db: Session = Depends(get_db)) -> dict[str, Any]:
-    rows = db.scalars(select(KillSwitch)).all()
+    """The switches that affect **this user**: the platform scope (which
+    affects everyone, so everyone may see it), the venues their accounts trade
+    on, and their own accounts. Another user's account-level halt and its
+    reason are not theirs to read."""
+    account_ids = {a.id for a in db.scalars(
+        select(Account).where(Account.user_id == user.id))}
+    venue_ids = {a.venue_id for a in db.scalars(
+        select(Account).where(Account.user_id == user.id))}
+    rows = [k for k in db.scalars(select(KillSwitch)).all()
+            if k.level == "platform"
+            or (k.level == "account" and k.scope_id in account_ids)
+            or (k.level == "venue" and k.scope_id in venue_ids)]
     return {"switches": [{
         "id": k.id, "level": k.level, "scope_id": k.scope_id,
         "stop_intents": k.stop_intents, "flatten": k.flatten,
@@ -433,6 +488,13 @@ def set_kill(body: KillRequest, user: User = Depends(get_current_user),
         raise HTTPException(422, f"{body.level}-level kill needs a scope_id")
     if body.level == "account":
         _own_account(db, user, body.scope_id)
+    if body.level == "platform" and not user.is_operator:
+        raise HTTPException(403, detail={
+            "rail": "authorization",
+            "reason": "a platform-wide halt stops every user's trading",
+            "remedy": "an operator flips the platform switch; halt your own venue "
+                      "or account instead",
+        })
     if not body.stop_intents and not body.flatten:
         raise HTTPException(422, "nothing to do: pick stop_intents and/or flatten")
 
@@ -449,18 +511,38 @@ def set_kill(body: KillRequest, user: User = Depends(get_current_user),
     db.commit()
 
     flattened = 0
+    cancelled = 0
     if body.flatten:
+        # D8's second switch is "flatten everything (cancel all working orders
+        # at the venues)": resting orders are exposure too, and leaving them
+        # working after a flatten means the account can re-enter by itself
+        working = db.scalars(select(Order).where(
+            Order.status.in_(("working", "dispatched")))).all()
+        for order in working:
+            account = db.get(Account, order.account_id)
+            if account is None or account.user_id != user.id:
+                continue
+            in_scope = (
+                body.level == "platform"
+                or (body.level == "venue" and account.venue_id == body.scope_id)
+                or (body.level == "account" and account.id == body.scope_id))
+            if not in_scope:
+                continue
+            if relay.cancel(order.id).ok:
+                cancelled += 1
         # flatten now, not on the next cycle: market-close every open
         # position in scope through the same rail (surface=kill — exits
         # always pass, §48.2)
         positions = db.scalars(select(Position).where(Position.status == "open")).all()
         for p in positions:
             account = db.get(Account, p.account_id)
+            if account is None or account.user_id != user.id:
+                continue
             in_scope = (
                 body.level == "platform"
                 or (body.level == "venue" and account.venue_id == body.scope_id)
                 or (body.level == "account" and account.id == body.scope_id))
-            if not in_scope or account.user_id != user.id:
+            if not in_scope:
                 continue
             side = "sell" if p.qty > 0 else "buy"
             result = relay.submit(build_intent(
@@ -471,7 +553,7 @@ def set_kill(body: KillRequest, user: User = Depends(get_current_user),
                 flattened += 1
     return {"level": body.level, "scope_id": body.scope_id,
             "stop_intents": row.stop_intents, "flatten": row.flatten,
-            "positions_flattened": flattened}
+            "positions_flattened": flattened, "orders_cancelled": cancelled}
 
 
 @router.post("/kill/clear", status_code=200)
@@ -481,6 +563,12 @@ def clear_kill(body: KillRequest, user: User = Depends(get_current_user),
     same scope, both flags cleared."""
     if body.level == "account":
         _own_account(db, user, body.scope_id)
+    if body.level == "platform" and not user.is_operator:
+        raise HTTPException(403, detail={
+            "rail": "authorization",
+            "reason": "a platform-wide switch is an operator action",
+            "remedy": "clear your own account or venue scope instead",
+        })
     row = _kill_row(db, body.level, body.scope_id)
     row.stop_intents = False
     row.flatten = False

@@ -39,8 +39,6 @@ def auth(client, db, user):
 def terminal(db, user):
     """A registered machine + terminal with its token (as the API returns
     it — once)."""
-    from app.core.security import hash_password
-    from app.models.identity import User as _U
 
     machine = Machine(owner_id=user.id, name="desk-1", fingerprint="fp-123",
                       agent_version="0.1.0")

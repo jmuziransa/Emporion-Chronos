@@ -8,10 +8,17 @@ The event lands in the alert queue; the delivery engine matches the event to
 the user's channels and preferences; delivery happens within the 2-second
 budget for critical events. A critical event unacknowledged for 5 minutes
 escalates: a second channel, then repeats (§26.2: 15 min goes wide, 30-min
-repeats). The delivery ledger records every attempt (§57.3)."""
+repeats). The delivery ledger records every attempt (§57.3).
 
-from .engine import (AlertEngine, Delivery, EvaluateResult, evaluate_rule,
-                     fire_calendar_event, get_alert_engine)
+The escalation ladder and the price-rule scanner are scheduled by
+`AlertLoop` and `PriceAlertLoop` from the app's lifespan — before this, both
+were code that only tests called.
+"""
 
-__all__ = ["AlertEngine", "Delivery", "EvaluateResult", "evaluate_rule",
-           "fire_calendar_event", "get_alert_engine"]
+from .engine import (AlertEngine, AlertLoop, Delivery, EvaluateResult,
+                     PriceAlertLoop, evaluate_rule, fire_calendar_event,
+                     get_alert_engine, reset_alert_engine, scan_price_rules)
+
+__all__ = ["AlertEngine", "AlertLoop", "Delivery", "EvaluateResult",
+           "PriceAlertLoop", "evaluate_rule", "fire_calendar_event",
+           "get_alert_engine", "reset_alert_engine", "scan_price_rules"]

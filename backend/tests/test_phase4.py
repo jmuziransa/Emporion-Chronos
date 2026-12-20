@@ -27,7 +27,6 @@ def market(db, user, hot):
     """A registered EURUSD with 100+ closed M1 bars in the hot store — a
     series long enough to walk-forward."""
     import tempfile
-    from datetime import datetime, timedelta, timezone
 
     from app.data import IngestionPipeline, bar_start_ms
     from app.data.registry import InstrumentRegistry

@@ -3,7 +3,6 @@ adapters, tested against §45.6's recorded request/response pairs — no
 live account needed, and the codec is pure, so this is the exhaustively
 testable pyramid bottom (§64.2)."""
 
-import pytest
 
 from app.venues.base import FixtureTransport
 from app.venues.matchtrader import MatchTraderAdapter, MatchTraderCodec

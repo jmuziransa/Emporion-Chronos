@@ -11,7 +11,7 @@ from __future__ import annotations
 from datetime import datetime
 
 from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Index,
-                        Integer, String, Text, UniqueConstraint)
+                        Integer, String, UniqueConstraint)
 from sqlalchemy.orm import Mapped, mapped_column
 
 from ..core.db import Base
@@ -193,3 +193,26 @@ class ReconciliationEvent(Base):
     venue_label: Mapped[str] = mapped_column(String(16), default="inferred")
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class EquityAnchor(Base):
+    """The daily-loss rail's day-start anchor (§48.2 rail 3, D18).
+
+    Rail 3 measures the day's loss against the account's equity **at the
+    day's start**. Before this table existed the relay used the account's
+    live equity column as the denominator, which re-anchored itself as the
+    day went — a losing day slowly reset its own limit. One row per
+    (account, trading day); the first read of the day writes it, and
+    nothing rewrites it afterwards. New table, not a new column, so an
+    existing deployment picks it up from `init_db()`/migrations without a
+    destructive ALTER.
+    """
+
+    __tablename__ = "equity_anchors"
+    __table_args__ = (UniqueConstraint("account_id", "day"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"), index=True)
+    day: Mapped[str] = mapped_column(String(10))          # YYYY-MM-DD (UTC trading day)
+    equity: Mapped[float] = mapped_column(Float)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

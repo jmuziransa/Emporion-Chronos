@@ -12,7 +12,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { api, setToken } from "@/lib/api";
+import { api, clearToken, messageOf } from "@/lib/api";
 
 const RAILS = [
   ["allowlist", "only the instruments you allow — exits always pass"],
@@ -31,41 +31,30 @@ export default function OnboardingPage() {
   const [accountId, setAccountId] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [me, setMe] = useState<{ email: string; is_operator: boolean } | null>(null);
 
   useEffect(() => {
-    // already onboarded? straight to the terminal
+    // already onboarded? straight to the terminal. Not signed in? the login
+    // screen owns credentials — this page used to sign a `trader@localhost`
+    // account up silently with a fixed password, which handed anyone who
+    // opened the URL an account with a password in the repository.
+    api.get("/api/auth/me").then(setMe).catch(() => { /* the accounts call below decides */ });
     api.get("/api/accounts").then((rows) => {
       if (rows.length) router.push("/trade");
-    }).catch(() => {
-      // not signed in yet — create the first account in one motion
-    });
+    }).catch(() => router.replace("/login"));
   }, [router]);
 
   async function create() {
     setBusy(true);
     setError(null);
     try {
-      // no session yet: the very first run signs up and creates the paper
-      // account in two steps — signup, then connect
-      let signup = false;
-      try {
-        await api.get("/api/auth/me");
-      } catch {
-        signup = true;
-      }
-      if (signup) {
-        const resp = await api.post("/api/auth/signup", {
-          email: "trader@localhost", password: "changeme-now-123",
-        });
-        setToken(resp.token);
-      }
       const account = await api.post("/api/accounts", {
         label, venue: "paper", environment: "paper",
       });
       setAccountId(account.id);
       setStep(1);
-    } catch (err: any) {
-      setError(String(err.message ?? err));
+    } catch (err) {
+      setError(messageOf(err));
     } finally {
       setBusy(false);
     }
@@ -85,6 +74,28 @@ export default function OnboardingPage() {
           the ticket, the rails, the journal — transfers to live without
           learning anything new.
         </div>
+
+        {me && (
+          <div className="faint" style={{ fontSize: 11, marginBottom: 14,
+                                          display: "flex", gap: 8, alignItems: "center" }}>
+            <span>signed in as {me.email}</span>
+            <span className="spacer" style={{ flex: 1 }} />
+            <button type="button" style={{ padding: "2px 8px", fontSize: 11 }}
+                    onClick={() => { clearToken(); window.location.href = "/login"; }}>
+              switch account
+            </button>
+          </div>
+        )}
+
+        {me?.is_operator && (
+          <div className="dim" style={{ fontSize: 11, marginBottom: 14,
+                                        borderLeft: "2px solid var(--accent)", paddingLeft: 8 }}>
+            You are this deployment&apos;s <strong>operator</strong>: audit
+            verification, instrument proposals and the platform kill switch are
+            open to you. Set <code>EMPORION_ALLOW_FIRST_USER_OPERATOR=false</code>{" "}
+            so no later signup inherits it.
+          </div>
+        )}
 
         <ol className="steps">
           <li className={step >= 1 ? "done" : ""}>

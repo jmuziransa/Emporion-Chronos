@@ -13,12 +13,17 @@ hoped for."""
 
 from __future__ import annotations
 
+import contextlib
+import logging
+import threading
+from collections.abc import Iterator
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from ..core.db import session_scope
 from ..core.hotstore import HotStore
 from ..models.identity import utcnow
 from ..models.market import Bar, BarCatalog, Instrument, QuarantinedTick
@@ -29,16 +34,75 @@ from .registry import InstrumentRegistry
 from .rollup import TIMEFRAMES, ClosedBar, rollup_tick
 
 
+logger = logging.getLogger(__name__)
+
+
 class IngestionPipeline:
-    def __init__(self, db: Session, hot: HotStore, archive_root: Path | str,
-                 timeframes: dict[str, int] | None = None) -> None:
-        self.db = db
+    """One path from every venue's wire to the ring, the bars and the archive.
+
+    `db` is either a `Session` (tests own it) or a session **factory**
+    (`SessionLocal`, what the app passes). With a factory, every ingest opens
+    its own short-lived session under a lock: the feed pump runs on its own
+    thread, the bridge feed runs on the event loop, and a SQLAlchemy `Session`
+    shared across threads is exactly how the record ends up in
+    `PendingRollbackError` after one bad tick. A single writer at a time plus a
+    session per unit of work is the cheap, honest fix.
+    """
+
+    def __init__(self, db: Session | Callable[[], Session], hot: HotStore,
+                 archive_root: Path | str,
+                 timeframes: dict[str, int] | None = None,
+                 on_tick: Callable[[str, float], None] | None = None) -> None:
+        self._factory: Callable[[], Session] | None = db if callable(db) else None
+        self._session: Session | None = None if callable(db) else db
+        self._lock = threading.RLock()
         self.hot = hot
         self.archive = ParquetArchive(archive_root)
         self.gate = QualityGate()
-        self.registry = InstrumentRegistry(db)
         self.timeframes = timeframes or dict(TIMEFRAMES)
+        self.on_tick = on_tick          # the paper book's resting-order hook
         self._instruments: dict[str, Instrument] = {}
+        self._registry_stub = None
+
+    # -- the unit of work ----------------------------------------------------
+
+    @property
+    def db(self) -> Session:
+        session = self._session
+        if session is None:
+            raise RuntimeError("ingestion pipeline used outside a unit of work")
+        return session
+
+    @property
+    def registry(self) -> InstrumentRegistry:
+        """Built per unit of work — an `InstrumentRegistry` holds a session."""
+        if self._registry_stub is None:
+            self._registry_stub = _RegistryProxy(self)
+        return self._registry_stub  # type: ignore[return-value]
+
+    @contextlib.contextmanager
+    def _uow(self) -> Iterator[Session]:
+        with self._lock:
+            if self._session is not None:
+                # nested: persist_closed called from ingest_raw shares the
+                # outer unit of work rather than opening a second transaction
+                yield self._session
+                return
+            if self._factory is None:
+                session = self._session
+                assert session is not None
+                try:
+                    yield session
+                except Exception:
+                    session.rollback()      # a failed tick must not poison the next
+                    raise
+                return
+            with session_scope() as session:
+                self._session = session
+                try:
+                    yield session
+                finally:
+                    self._session = None
 
     # -- §50.7: the registry is the single source of what exists --------------
 
@@ -67,6 +131,12 @@ class IngestionPipeline:
                    volume: float = 0.0, connection_id: str | None = None) -> Verdict:
         """One raw tick in; the gate's verdict out. A rejected tick is
         quarantined WITH ITS EVIDENCE — never dropped (§50.1)."""
+        with self._uow():
+            return self._ingest_raw(symbol, ts_ms, bid, ask, last, volume, connection_id)
+
+    def _ingest_raw(self, symbol: str, ts_ms: int, bid: float | None,
+                    ask: float | None, last: float | None, volume: float,
+                    connection_id: str | None) -> Verdict:
         tick = make_tick(symbol, ts_ms, bid=bid, ask=ask, last=last, volume=volume)
         verdict = self.gate.check(tick)
         if not verdict.ok:
@@ -82,6 +152,12 @@ class IngestionPipeline:
         closed = rollup_tick(self.hot, symbol, tick, self.timeframes, connection_id)
         if closed:
             self.persist_closed(closed)
+        # the paper venue's resting book works against the same mid (§52.2)
+        if self.on_tick is not None and bid is not None and ask is not None:
+            try:
+                self.on_tick(symbol, (float(bid) + float(ask)) / 2.0)
+            except Exception:                  # a hook failure never loses a tick
+                logger.exception("on_tick hook failed for %s", symbol)
         return verdict
 
     # -- closed bars: one motion, three stores (the §42.5 gate) ----------------
@@ -91,6 +167,12 @@ class IngestionPipeline:
         cache), and Parquet (the archive) in this one call. A recomputed
         bar is a REVISION: the record's row gains a revision number and the
         archive upserts by bar_ts — never a silent overwrite (§50.2)."""
+        if not bars:
+            return []
+        with self._uow():
+            return self._persist_closed(bars)
+
+    def _persist_closed(self, bars: list[ClosedBar]) -> list[Bar]:
         out: list[Bar] = []
         for bar in bars:
             instrument_id = self._instrument_id(bar.instrument)
@@ -139,3 +221,18 @@ class IngestionPipeline:
         catalog.first_ts, catalog.last_ts, catalog.bar_count = bounds
         catalog.parquet_ok = True
         self.db.flush()
+
+
+class _RegistryProxy:
+    """`InstrumentRegistry` bound to the pipeline's current unit of work.
+
+    The original code held one registry (and therefore one session) for the
+    process's life, which is the shared-session bug in miniature. This proxy
+    builds the registry against whichever session the current tick owns.
+    """
+
+    def __init__(self, pipeline: IngestionPipeline) -> None:
+        self._pipeline = pipeline
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(InstrumentRegistry(self._pipeline.db), name)

@@ -19,7 +19,6 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from ..engines.relay.audit import AuditChain
-from ..models.identity import utcnow
 from ..models.library import Script, ScriptEdge, ScriptVersion
 
 CONVENTIONAL = re.compile(r"^(feat|fix|tune|revert)(\([a-z0-9_-]+\))?:\s+.+",

@@ -37,9 +37,27 @@ services:
     environment:
       EMPORION_DATABASE_URL: postgresql+psycopg://emporion:${POSTGRES_PASSWORD:-emporion-dev}@postgres:5432/emporion
       EMPORION_REDIS_URL: redis://redis:6379/0
+      # §23.1: an explicitly strong key, and the switch that makes the app
+      # refuse to boot without one
       EMPORION_SECRET_KEY: ${EMPORION_SECRET_KEY:?set a 32+ byte secret}
+      EMPORION_REQUIRE_STRONG_SECRET: "true"
+      # §56: the vault key for sealed venue credentials. Without it the
+      # credentials API answers 503 with that remedy rather than storing
+      # anything in the clear — generate with:
+      #   python -c "from app.core.vault import Vault; print(Vault.generate_key())"
+      EMPORION_VAULT_KEY: ${EMPORION_VAULT_KEY:?set a base64 vault key}
+      # §50: the Parquet archive is a volume, not the container's filesystem
+      EMPORION_ARCHIVE_ROOT: /data/parquet
       EMPORION_SIDECAR_URL: http://sidecar:7777
       EMPORION_MONITOR_BASE_URL: http://worldmonitor:3080
+      # the terminal's origin, for a browser calling the API directly
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
+      # §23.5: the first signup owns the box (an operator is needed to
+      # verify the audit chain and add instruments). Turn it off after
+      # creating the first account.
+      EMPORION_ALLOW_FIRST_USER_OPERATOR: ${EMPORION_ALLOW_FIRST_USER_OPERATOR:-true}
+    volumes:
+      - backend-data:/data
     depends_on:
       postgres:
         condition: service_healthy
@@ -80,5 +98,6 @@ services:
   #  monitor stack's definition — D52's no-redesign rule)
 
 volumes:
+  backend-data:
   postgres-data:
   redis-data:

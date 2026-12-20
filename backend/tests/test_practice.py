@@ -11,8 +11,8 @@ from fastapi.testclient import TestClient
 
 from app.engines.practice import ChallengeEngine, CompetitionEngine, validate_ruleset
 from app.main import app
-from app.models.practice import Challenge, Competition, FirmProfile
-from app.models.trading import Account, Order, Venue
+from app.models.practice import Challenge, FirmProfile
+from app.models.trading import Account, Venue
 
 
 @pytest.fixture()
@@ -109,7 +109,6 @@ def test_entry_provisions_the_ruleset_as_rails(client, auth, db, user, paper):
 
 def test_entry_cap_and_window_enforced(client, auth, db, user, paper):
     from app.models.identity import utcnow
-    from app.models.identity import User
 
     competition = CompetitionEngine().create(
         db, user.id, "capped",
@@ -191,7 +190,6 @@ def test_shipped_profiles_listed(client, auth, db, profiles):
 
 
 def test_challenge_passes_at_the_profiles_own_criteria(client, auth, db, user, paper, hot, profiles):
-    profile = db.query(FirmProfile).filter_by(name="Standard 50K").first()
     # compose a small-target variant via the API (the library is compose-your-own)
     resp = client.post("/api/practice/profiles", headers=auth, json={
         "name": "tiny target", "rules": {
@@ -225,7 +223,6 @@ def test_challenge_passes_at_the_profiles_own_criteria(client, auth, db, user, p
 
 
 def test_challenge_fails_on_max_drawdown(client, auth, db, user, paper, hot):
-    from app.models.identity import utcnow
     from app.models.practice import FirmProfile as FP
 
     profile = FP(name="dd tight", rules={

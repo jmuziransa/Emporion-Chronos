@@ -10,9 +10,10 @@
  */
 
 import { useEffect, useState } from "react";
-import { clearToken } from "@/lib/api";
+import { api, clearToken } from "@/lib/api";
 import { useSettings, updateSettings, enableNotifications,
          type ChartSettings } from "@/lib/settings";
+import SecurityPanel from "./SecurityPanel";
 
 function Row({ label, hint, children }: {
   label: string; hint?: string; children: React.ReactNode;
@@ -31,7 +32,7 @@ function Row({ label, hint, children }: {
 export default function SettingsModal({ onClose }: { onClose: () => void }) {
   const settings = useSettings();
   const [notifState, setNotifState] = useState<string>("");
-  const [section, setSection] = useState<"platform" | "chart">("platform");
+  const [section, setSection] = useState<"platform" | "chart" | "security">("platform");
 
   useEffect(() => {
     if (typeof Notification !== "undefined") {
@@ -70,6 +71,8 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                   onClick={() => setSection("platform")}>Platform</button>
           <button className={section === "chart" ? "active" : ""}
                   onClick={() => setSection("chart")}>Chart</button>
+          <button className={section === "security" ? "active" : ""}
+                  onClick={() => setSection("security")}>Security</button>
         </div>
 
         {section === "platform" && (
@@ -104,14 +107,25 @@ export default function SettingsModal({ onClose }: { onClose: () => void }) {
                      checked={settings.platform.pushNotifications}
                      onChange={(e) => toggleNotifications(e.target.checked)} />
             </Row>
-            <Row label="Log out" hint="clear this device's token (the token is the session — there is no server-side session to revoke)">
-              <button onClick={() => {
+            <Row label="Log out"
+                 hint="revokes every session on the server, then clears this device's token">
+              <button onClick={async () => {
+                // The token names a session row now, so logging out is a
+                // server action: revoke it there, then forget it here. If the
+                // call fails (offline, expired), the local token still goes —
+                // a device that cannot reach the server must not keep a
+                // usable string.
+                try {
+                  await api.post("/api/auth/logout", {});
+                } catch { /* the revoke is best-effort; the local clear is not */ }
                 clearToken();
                 window.location.href = "/login";
               }}>Log out</button>
             </Row>
           </div>
         )}
+
+        {section === "security" && <SecurityPanel />}
 
         {section === "chart" && (
           <div className="settings-body">

@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..core.db import get_db
 from ..engines.practice import (ChallengeEngine, CompetitionEngine,
-                                SHIPPED_PROFILES, TIE_BREAK, validate_ruleset)
+                                TIE_BREAK, validate_ruleset)
 from ..models.identity import User
 from ..models.practice import Challenge, Competition, CompetitionEntry, FirmProfile
 from .deps import get_current_user
