@@ -46,10 +46,36 @@
 | `pyarrow` | Apache-2.0 | Parquet archive writes |
 | `pyjwt` | MIT | Session/certificate signing |
 | `passlib` / `bcrypt` | BSD / Apache-2.0 | Password hashing |
+| `cryptography` | Apache-2.0 OR BSD-3-Clause | The vault's envelope encryption (Fernet: AES-CBC + HMAC-SHA256), §56 |
 | `httpx` | BSD-3 | HTTP client (adapter transport, tests) |
 | `sse-starlette` | BSD-3 | Copier log live tail, alerts |
 | `numpy` | BSD-3 | Backtest/optimizer math |
+| `pydantic-settings` | MIT | Environment-driven settings (`EMPORION_*`) |
+| `python-multipart` | Apache-2.0 | Multipart form parsing for the API's upload routes |
+| `email-validator` | Unlicense (public domain) | Email-format validation on signup/login |
+| `websockets` | BSD-3-Clause | The WebSocket implementation uvicorn needs for the MT5 bridge (§15); without it the bridge route accepts nothing |
 | `MetaTrader5` (PyPI) | MIT | Terminal-attached bridge side; Windows machines only, never in the core |
+
+### Test and lint tooling (development only)
+
+Named here for the same reason as the runtime packages: `scripts/check_manifest.py`
+inventories `requirements-dev.txt` too, so a tool that runs inside CI has a row.
+
+| Package | License | Used for |
+| --- | --- | --- |
+| `pytest` | MIT | The suite |
+| `pytest-asyncio` | Apache-2.0 | The async tests (streams, the bridge) |
+| `ruff` | MIT | The lint gate |
+
+### The terminal (npm, pinned by `frontend/package-lock.json`)
+
+| Package | License | Used for |
+| --- | --- | --- |
+| `next` | MIT | The terminal's app shell, routing and build |
+| `react`, `react-dom` | MIT | The terminal's components |
+| `typescript` | Apache-2.0 | Types across the terminal |
+| `@types/node` | MIT (DefinitelyTyped) | Node typings for the build |
+| `@types/react`, `@types/react-dom` | MIT (DefinitelyTyped) | React typings |
 
 ## Studied only — no code imported
 

@@ -16,8 +16,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 NOTICES = ROOT / "THIRD-PARTY-NOTICES.md"
 
-# Requirements files whose packages must appear in the inventory
-REQUIREMENTS = [ROOT / "backend" / "requirements.txt"]
+# Requirements files whose packages must appear in the inventory. The dev file
+# is included on purpose: pytest and ruff execute inside CI, so they are part of
+# the build even though they never ship in the image.
+REQUIREMENTS = [ROOT / "backend" / "requirements.txt",
+                ROOT / "backend" / "requirements-dev.txt"]
 # package.json files (sidecar / frontend) whose deps must appear
 PACKAGE_JSONS = [p for p in (ROOT / "sidecar", ROOT / "frontend") if (p / "package.json").is_file()]
 
@@ -31,7 +34,8 @@ KNOWN_ALIASES = {
 
 def inventory_names() -> set[str]:
     text = NOTICES.read_text(encoding="utf-8").lower()
-    return set(re.findall(r"`([a-z0-9_.\-]+)`", text))
+    # scoped npm names (`@types/node`) are inventory entries too
+    return set(re.findall(r"`([a-z0-9_.@/\-]+)`", text))
 
 
 def check() -> list[str]:

@@ -11,6 +11,11 @@ sqlalchemy>=2.1
 pyjwt>=2.10
 passlib>=1.7
 bcrypt>=4.0
+# The vault (§56) is Fernet: AES-CBC + HMAC. It was imported by
+# core/vault.py and declared nowhere, so a clean `pip install -r
+# requirements.txt` produced a core whose *every* credential path raised
+# ModuleNotFoundError — including the test suite's first fixture.
+cryptography>=42.0
 python-multipart>=0.0.20
 sse-starlette>=2.0
 email-validator>=2.0
