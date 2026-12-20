@@ -459,8 +459,13 @@ class Relay:
                     .one_or_none())
         accounting = FillAccounting(units_per_lot=units)
         if position is None:
+            # `opened_at` is the position's birthday: the portfolio view, the
+            # journal's holding-time figure and the tax lots all read it, and
+            # a NULL there is a trade that never happened as far as they are
+            # concerned
             position = Position(account_id=order.account_id, instrument=order.instrument,
-                                qty=signed, avg_price=fill.price, status="open")
+                                qty=signed, avg_price=fill.price, status="open",
+                                opened_at=utcnow())
             self.db.add(position)
             accounting.opened_qty = abs(signed)
             accounting.direction = 1 if signed > 0 else -1

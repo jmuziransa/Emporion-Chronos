@@ -190,6 +190,79 @@ def test_positions_and_close_all(relay, db, hot, paper_account):
     assert adapter.positions() == []
 
 
+def test_one_journal_row_per_position_and_it_closes_with_a_realized_pnl(relay, db, hot,
+                                                                     paper_account):
+    """§17.1's accounting, end to end: an entry opens a journal row, the exit
+    closes it with a realized number, and the account's balance moves.
+
+    Before this, every fill wrote its own row with ``pnl=None`` and nothing
+    ever closed one — which is why Insights, the tax export, the portfolio
+    view and the certificates all read zero on a working platform.
+    """
+    _seed_price(hot, price=1.0900)
+    opened = relay.submit(build_intent(
+        account_id=paper_account.id, instrument="EURUSD", side="buy",
+        type="market", quantity=1.0))
+    assert opened.ok and opened.status == "filled"
+
+    entry = db.query(JournalEntry).one()
+    assert entry.exit_price is None and entry.pnl is None
+    position = db.query(Position).one()
+    assert position.status == "open" and position.opened_at is not None
+
+    _seed_price(hot, price=1.1000)                       # the market moves up
+    closed = relay.submit(build_intent(
+        account_id=paper_account.id, instrument="EURUSD", side="sell",
+        type="market", quantity=1.0))
+    assert closed.ok and closed.status == "filled"
+    db.commit()
+
+    # still one row: the lifecycle, not the fills
+    entry = db.query(JournalEntry).one()
+    assert entry.exit_price == pytest.approx(1.09995, abs=1e-4)
+    assert entry.pnl == pytest.approx((1.09995 - 1.09005) * 100_000, rel=0.01)
+    assert entry.qty == 1.0
+
+    position = db.query(Position).one()
+    assert position.status == "closed" and position.qty == 0.0
+    assert position.closed_at is not None
+
+    db.refresh(paper_account)
+    assert paper_account.balance > 10_000            # the realized profit landed
+
+
+def test_an_add_averages_the_entry_and_keeps_one_row(relay, db, hot, paper_account):
+    _seed_price(hot, price=1.0900)
+    relay.submit(build_intent(account_id=paper_account.id, instrument="EURUSD",
+                              side="buy", type="market", quantity=1.0))
+    _seed_price(hot, price=1.1000)
+    relay.submit(build_intent(account_id=paper_account.id, instrument="EURUSD",
+                              side="buy", type="market", quantity=3.0))
+    db.commit()
+
+    assert db.query(JournalEntry).count() == 1
+    entry = db.query(JournalEntry).one()
+    position = db.query(Position).one()
+    assert entry.qty == 4.0
+    assert entry.entry_price == pytest.approx(position.avg_price, rel=1e-6)
+    assert 1.0900 < entry.entry_price < 1.1000       # averaged, not replaced
+
+
+def test_the_day_start_equity_anchor_is_a_row_not_live_equity(relay, db, hot, paper_account):
+    """§24.1's daily-loss rail needs yesterday's close, not the number the rail
+    is about to change."""
+    from app.core.bootstrap import utc_today
+    from app.models.trading import EquityAnchor
+
+    _seed_price(hot, price=1.0900)
+    relay.submit(build_intent(account_id=paper_account.id, instrument="EURUSD",
+                              side="buy", type="market", quantity=1.0))
+    db.commit()
+    anchor = db.query(EquityAnchor).filter(EquityAnchor.account_id == paper_account.id).one()
+    assert anchor.day == utc_today()
+    assert anchor.equity == pytest.approx(10_000.0, rel=0.01)
+
+
 def test_audit_chain_verifies_and_tampering_breaks_it(relay, db, hot, paper_account):
     """§23.4/§31: the chain walks and re-hashes; an edit breaks it visibly."""
     _seed_price(hot)
