@@ -182,3 +182,24 @@ def test_production_compose_sets_the_dangerous_defaults_right():
         pytest.skip("no docker-compose.yml at the repository root")
     text = compose.read_text()
     assert "EMPORION_REQUIRE_STRONG_SECRET" in text or "EMPORION_SECRET_KEY" in text
+
+
+# -- the database path --------------------------------------------------------
+
+def test_a_sqlite_directory_is_created_rather_than_failing_obscurely(tmp_path):
+    """`unable to open database file` names nothing. A missing parent
+    directory is a setup mistake, and the core fixes the one it can."""
+    from app.core.db import ensure_sqlite_directory
+
+    target = tmp_path / "nested" / "deeper" / "core.db"
+    ensure_sqlite_directory(f"sqlite:///{target}")
+    assert target.parent.is_dir()
+
+
+def test_other_database_urls_are_left_alone(tmp_path):
+    from app.core.db import ensure_sqlite_directory
+
+    ensure_sqlite_directory("postgresql+psycopg://emporion@postgres/emporion")
+    ensure_sqlite_directory("sqlite:///:memory:")
+    ensure_sqlite_directory("sqlite://")
+    assert not any(tmp_path.iterdir())

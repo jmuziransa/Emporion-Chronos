@@ -21,12 +21,36 @@ the "database is locked" / `PendingRollbackError` class of failure):
 from __future__ import annotations
 
 import contextlib
+import logging
 from collections.abc import Iterator
+from pathlib import Path
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 
 from .config import get_settings
+
+logger = logging.getLogger(__name__)
+
+
+def ensure_sqlite_directory(url: str) -> None:
+    """Create a SQLite file's parent directory, and say so.
+
+    The failure this replaces is `sqlalchemy.exc.OperationalError: unable to
+    open database file`, raised from the middle of startup with no mention of a
+    path — for a database in a directory that does not exist yet. Compose gets
+    it right (`/data` is a volume); a developer pointing at a new path does
+    not, and loses ten minutes to a message that names nothing.
+    """
+    if not url.startswith("sqlite"):
+        return
+    _, _, raw_path = url.partition(":///")
+    if not raw_path or raw_path == ":memory:":
+        return
+    parent = Path(raw_path).expanduser().parent
+    if parent and not parent.exists():
+        parent.mkdir(parents=True, exist_ok=True)
+        logger.info("created the database directory %s", parent)
 
 
 class Base(DeclarativeBase):
@@ -36,6 +60,7 @@ class Base(DeclarativeBase):
 def _make_engine():
     settings = get_settings()
     url = settings.database_url
+    ensure_sqlite_directory(url)
     connect_args = {"check_same_thread": False} if url.startswith("sqlite") else {}
     eng = create_engine(url, connect_args=connect_args, future=True,
                         pool_pre_ping=True)
