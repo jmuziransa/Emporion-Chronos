@@ -149,8 +149,15 @@ pip install -r requirements-dev.txt        # pytest, pytest-asyncio, ruff
 ruff check app tests                       # undefined names, unused imports
 python -m pytest -q                        # 374 tests, 3 skips (vendored core absent)
 cd ../sidecar && node --test               # 10 tests
-cd ../frontend && npm ci && npm run build  # 16 routes
+cd ../frontend && npm ci && npm run build  # 14 routes
 ```
+
+To click through the terminal against a live core, run `npm run dev` in
+`frontend` (it proxies `/api/*` to `EMPORION_API_URL`, `http://localhost:8000`
+by default, so the browser sees one origin). Do not run `npm run build` while
+`next dev` is serving the same `.next` directory — the build overwrites the
+dev server's manifests and every page starts answering 500 until `.next` is
+removed and the server restarted.
 
 The three skipped tests are the sidecar's validate/backtest path: it needs the
 vendored, unmodified PineTS core at `assistance/PineTS/dist/pinets.dev.cjs`
