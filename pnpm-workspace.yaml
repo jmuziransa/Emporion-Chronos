@@ -1,0 +1,6 @@
+# Emporion Chronos — pnpm workspace definition.
+# Workspace packages are added stage by stage (packages/db, services/*, apps/web, ...).
+packages:
+  - "packages/*"
+  - "services/*"
+  - "apps/*"

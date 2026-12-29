@@ -1,0 +1,27 @@
+package,version,license,source_url,status,scope,plan_ref,notes
+worldmonitor,v2.11.9 @ mirror commit 502a3b8,AGPL-3.0,https://github.com/jmuziransa/worldmonitor,quarantined,monitoring/worldmonitor/ read-only mirror (monitor compose profile),§47.2 D52,"Upstream koala73/worldmonitor; vendored unmodified, never rebranded, only REPORT.md authored here; updates via mirror re-sync only"
+PineTS,pin at adoption,AGPL-3.0,,quarantined,Node 22 sidecar headless engine only,§47.2 §11,"Never imported into proprietary packages; isolated sidecar process"
+vela-pinets,pin at adoption,AGPL-3.0,,quarantined,browser Web Worker only,§47.2 §13 §51,"Worker cannot touch DOM, open sockets, or call APIs"
+vela,pin at adoption,Apache-2.0 + NOTICE,,allowed,Charting engine (fork + regular rebase, keep attribution),§47.1 D30,"Fork URL pinned at adoption (Stage 12); patches stay clean and portable"
+trade-relay,pin at adoption,MIT,,allowed,Unmodified LuxAlgo core behind sidecar REST on 127.0.0.1:7788,§47.1 Tier 2,"Repo URL pinned at adoption"
+trade-journal,pin at adoption,MIT / CC0 1.0,,allowed,Unmodified LuxAlgo core (owned Postgres),§47.1 Tier 2,Repo URL pinned at adoption
+broker-sdk,pin at adoption,MIT,,allowed,23 brokers read-only; orders paper/testnet only,§47.1 Tier 2,Repo URL pinned at adoption
+market-trackers,pin at adoption,MIT,,allowed,MCP datasets (18 datasets / ~26 tools) + CC0 data dumps,§47.1 Tier 2,Repo URL pinned at adoption
+edge-stats,pin at adoption,MIT,,allowed,42 stat presets with Wilson 95% CIs,§47.1 Tier 2,Repo URL pinned at adoption
+prop-firm-sim,pin at adoption,MIT,,allowed,Prop-firm ruleset directory + simulation,§47.1 Tier 2,Repo URL pinned at adoption
+whale-options,pin at adoption,MIT,,allowed,Options/GEX tooling (dark until Phase 3 feed),§47.1 Tier 2,Repo URL pinned at adoption
+tradelocker-python,pin at adoption,MIT,,allowed,TradeLocker REST wrapper (Phase 2 Stage 13),§47.1 D51,"Pinned + wrapped; JWT memory-only"
+Spotware OpenApiPy,pin at adoption,MIT,,allowed,cTrader adapter (Phase 2b Stage 13; Twisted isolated in adapter process),§47.1 D31,Repo URL pinned at adoption
+dxtrade-python-sdk,pin at adoption,MIT,,allowed,DXtrade reference only — transport layer rewritten in-house,§47.1,"Community SDK is reference-only; never vendored wholesale"
+ccxt,pin at adoption,MIT,https://github.com/ccxt/ccxt,allowed,Crypto exchanges only,§47.1,
+MetaTrader5 (PyPI),pin at adoption,MIT,,allowed,Windows MT5 fleet bridge agent,§47.1,
+MtApi,pin at adoption,MIT,,allowed,Windows MT5 fallback path,§47.1,
+QuickFIX,pin at adoption,BSD-style,https://github.com/quickfix/quickfix,allowed,FIX 4.4 optional cTrader rail (Phase 2b),§47.1,Include attribution note
+QuickFIXn,pin at adoption,BSD-style,,allowed,FIX 4.4 .NET reference (Phase 2b),§47.1,Include attribution note
+hftbacktest,pin at adoption,MIT,https://github.com/nkaz001/hftbacktest,allowed,Optional queue-position/latency-aware HFT simulation,§47.1,
+ta-lib-python,pin at adoption,BSD-2-Clause,https://github.com/TA-Lib/ta-lib-python,allowed,Reference ta.* indicator kernel for Pine parity,§47.1,
+protobufjs,pin at adoption,BSD-3-Clause,https://github.com/protobufjs/protobuf.js,allowed,Decode vendored cTrader .proto in sidecar,§47.1,
+vectorbt,any,Apache-2.0 + Commons Clause,https://github.com/polakowo/vectorbt,excluded,NEVER INSTALL OR VENDOR,§47.1 Table 23,"Commons Clause forbids SaaS use"
+backtesting.py,any,AGPL-3.0,https://github.com/kernc/backtesting.py,excluded,NEVER INSTALL OR VENDOR,§47.1 Table 23,AGPL-3.0 contamination
+pandas-ta,any,Unconfirmed,https://github.com/twopirllc/pandas-ta,excluded,NEVER INSTALL OR VENDOR,§47.1 Table 23,License could not be confirmed
+hikyuu,any,GPL,https://github.com/fasiondog/hikyuu,excluded,NEVER INSTALL OR VENDOR,§47.1 Table 23,GPL code of any kind is excluded

@@ -1,73 +1,31 @@
-# --- Emporion Chronos ---
-# Python
-__pycache__/
-*.py[cod]
-*.egg-info/
-.venv/
-venv/
-.pytest_cache/
-.coverage
-htmlcov/
-
-# Node
+# Dependencies
 node_modules/
-.next/
-# a throwaway jsdom harness for checking pages without a browser
-.domtest/
-out/
+.pnpm-store/
+
+# Build outputs
 dist/
 build/
+out/
 *.tsbuildinfo
 
-# Data & secrets — never commit runtime state or credentials
-# NOTE: data/ is ANCHORED to the repo root — an unanchored 'data/' would
-# also swallow backend/app/data, the source package (that is exactly how
-# the Phase 0.5 data plane once failed to commit)
-*.db
-*.sqlite3
-/data/
+# Turborepo
+.turbo/
+
+# Test coverage
+coverage/
+
+# Environment — real values are never committed (secret scan enforced in CI)
 .env
 .env.*
 !.env.example
-secrets/
-*.pem
-*.key
-!docs/**/*.pem.md
 
-# OS / editor
+# Rust (Phase 3 HFT lane)
+target/
+
+# Session workspace artifacts (sandbox upload/download, never part of the repo)
+/upload
+/download
+
+# OS noise
 .DS_Store
-Thumbs.db
-.idea/
-.vscode/
-*.swp
-
-# Local scratch
 *.log
-.DS_Store
-tmp/
-.tmp/
-
-# Market data generated at runtime (Parquet archive lives outside git; D28 policy)
-parquet/
-*.parquet
-!backend/tests/fixtures/**/*.parquet
-
-# Sourcemaps of the vendored cores' built bundles (build artifacts, not source)
-assistance/PineTS/dist/*.map
-
-# Note: assistance/, monitoring/worldmonitor, and sidecar/ ARE committed
-# (vendored trees — see THIRD-PARTY-NOTICES.md), so they are NOT ignored here,
-# except the two bulk trees below (decisions B2/B5, kept locally for reference).
-
-# ~865 MB of regenerating CC0 data dumps — fetched at runtime instead (B2)
-assistance/market-trackers-data/
-# ~508 MB tree dominated by prebuilt Windows boost binaries — fallback
-# reference only, vendor-the-protocol rule (B5)
-assistance/mtapi/
-
-# crash dumps — never commit. Anchored and named: an unanchored `core` also
-# matched backend/app/core/, which silently kept new modules in that package
-# (core/bootstrap.py, core/totp.py) out of every commit.
-/core
-core.[0-9]*
-*.core

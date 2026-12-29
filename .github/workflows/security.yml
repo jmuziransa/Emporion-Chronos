@@ -1,0 +1,89 @@
+name: Security
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Pinned gitleaks version (matches the version used for the local Stage 0
+  # Done Check). Bump deliberately via a reviewed PR.
+  GITLEAKS_VERSION: 8.30.1
+
+jobs:
+  secret-scan:
+    name: Secret scan (gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout (full history)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Install gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          curl -sSfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" \
+            | tar -xz -C /usr/local/bin gitleaks
+          gitleaks version
+      # The repository history below the greenfield reset is preserved on the
+      # `backup` branch (frozen, vendored third-party trees with known
+      # fixture findings). CI therefore scans exactly the commits a push or
+      # PR introduces — every greenfield commit is fully covered, the
+      # quarantined legacy history is not rescanned on every run.
+      - name: Scan commits introduced by this push
+        if: github.event_name == 'push'
+        run: |
+          BEFORE="${{ github.event.before }}"
+          AFTER="${{ github.event.after }}"
+          if [ -z "$BEFORE" ] || [ "$BEFORE" = "0000000000000000000000000000000000000000" ]; then
+            echo "New branch — scanning the working tree."
+            gitleaks detect --no-git --config .gitleaks.toml --redact -v
+          else
+            echo "Scanning commit range ${BEFORE:0:8}..${AFTER:0:8}"
+            gitleaks detect --config .gitleaks.toml --redact -v --log-opts "${BEFORE}..${AFTER}"
+          fi
+      - name: Scan commits introduced by this pull request
+        if: github.event_name == 'pull_request'
+        run: |
+          RANGE="${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}"
+          echo "Scanning commit range ${RANGE:0:8}.."
+          gitleaks detect --config .gitleaks.toml --redact -v --log-opts "$RANGE"
+
+  dependency-audit:
+    name: Dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Audit production dependencies
+        run: pnpm audit --prod --audit-level=high
+
+  license-check:
+    name: License gate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+      - name: Install Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: License inventory gate
+        run: pnpm license-check

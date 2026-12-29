@@ -1,0 +1,5 @@
+# Gitleaks configuration — extends the built-in default rule set.
+# Keep this file strict: no broad path allowlists. If a template or doc string
+# is ever flagged, add a narrow regex allowlist for that exact placeholder.
+[extend]
+useDefault = true

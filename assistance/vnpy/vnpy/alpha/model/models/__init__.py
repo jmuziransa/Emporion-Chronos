@@ -1,3 +1,0 @@
-"""
-Concrete alpha model implementations.
-"""

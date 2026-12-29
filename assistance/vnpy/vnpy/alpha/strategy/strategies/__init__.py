@@ -1,3 +1,0 @@
-"""
-Example alpha trading strategies.
-"""
