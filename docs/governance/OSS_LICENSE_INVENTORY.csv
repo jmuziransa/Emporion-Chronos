@@ -21,6 +21,7 @@ QuickFIXn,pin at adoption,BSD-style,,allowed,FIX 4.4 .NET reference (Phase 2b),�
 hftbacktest,pin at adoption,MIT,https://github.com/nkaz001/hftbacktest,allowed,Optional queue-position/latency-aware HFT simulation,§47.1,
 ta-lib-python,pin at adoption,BSD-2-Clause,https://github.com/TA-Lib/ta-lib-python,allowed,Reference ta.* indicator kernel for Pine parity,§47.1,
 protobufjs,pin at adoption,BSD-3-Clause,https://github.com/protobufjs/protobuf.js,allowed,Decode vendored cTrader .proto in sidecar,§47.1,
+zod,^4.6.7,MIT,https://github.com/colinhacks/zod,allowed,Env parsing & schema validation in @emporion/shared-config,§47.1,
 vectorbt,any,Apache-2.0 + Commons Clause,https://github.com/polakowo/vectorbt,excluded,NEVER INSTALL OR VENDOR,§47.1 Table 23,"Commons Clause forbids SaaS use"
 backtesting.py,any,AGPL-3.0,https://github.com/kernc/backtesting.py,excluded,NEVER INSTALL OR VENDOR,§47.1 Table 23,AGPL-3.0 contamination
 pandas-ta,any,Unconfirmed,https://github.com/twopirllc/pandas-ta,excluded,NEVER INSTALL OR VENDOR,§47.1 Table 23,License could not be confirmed

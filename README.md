@@ -17,7 +17,7 @@ Built stage by stage (18 stages, hard stop between each):
 | Stage | Phase | Deliverable | State |
 | ----- | ----- | ----------- | ----- |
 | 0 | P0 | Repo reset, `backup` branch, governance skeleton, CI | ✅ |
-| 1 | P0 | Shared types, Zod config, SLA constants | ⬚ |
+| 1 | P0 | Shared types, Zod config, SLA constants | ✅ |
 | 2 | P0 | ~60-table Postgres/Timescale schema + seeds | ⬚ |
 | 3 | P0 | Security vault, envelope encryption, key rotation | ⬚ |
 | 4 | P0.5 | WorldMonitor sidecar isolation contract | ⬚ |
