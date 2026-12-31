@@ -156,11 +156,17 @@ GRANT SELECT, INSERT ON relay_events TO emporion_app;
 GRANT SELECT, INSERT ON copy_events TO emporion_app;
 GRANT SELECT, INSERT ON credential_access_log TO emporion_app;
 
--- bars/fills may fall back to partitioned tables in non-Timescale
--- environments; those partitions are still regular tables, covered by
--- the default-partition grants below at creation time via default
--- privileges, plus the explicit tables list.
-GRANT SELECT, INSERT, UPDATE, DELETE ON bars, bars_default, fills, fills_default TO emporion_app;
+-- bars/fills: hypertables on Timescale, or partitioned parents + their
+-- DEFAULT partitions in the fallback path — grant what exists.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_extension WHERE extname = 'timescaledb') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON bars, fills TO emporion_app;
+  ELSE
+    GRANT SELECT, INSERT, UPDATE, DELETE ON bars, bars_default, fills, fills_default TO emporion_app;
+  END IF;
+END
+$$;
 
 -- Internal bookkeeping: the runner writes it; the app may read it.
 GRANT SELECT ON schema_migrations TO emporion_app;
