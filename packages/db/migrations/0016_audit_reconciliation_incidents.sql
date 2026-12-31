@@ -114,7 +114,17 @@ CREATE POLICY user_isolation ON wasm_plugins          USING (publisher_user_id =
 CREATE POLICY user_isolation ON copy_groups           USING (leader_user_id = NULLIF(current_setting('app.user_id', true), '')::uuid);
 
 -- ── Grants for the application role ──────────────────────────────────────
--- The app connects as emporion_app (NOT the owner) so RLS is enforced.
+-- The app connects as emporion_app (NOT the owner) so RLS is enforced. The
+-- role is created idempotently here so a fresh database (CI service,
+-- compose boot, local dev) never depends on out-of-band provisioning.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'emporion_app') THEN
+    CREATE ROLE emporion_app LOGIN;
+  END IF;
+END
+$$;
+
 GRANT USAGE ON SCHEMA public TO emporion_app;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON
