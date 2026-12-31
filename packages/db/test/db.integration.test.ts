@@ -114,10 +114,10 @@ describe('schema: all ~60 (actual: 85) domain tables exist', () => {
 
   it('bars & fills are hypertables on Timescale, partitioned tables otherwise', async () => {
     if (hasTimescale) {
-      const hypertables = await pool.query<{ hypertable_name: string }>(
-        "SELECT hypertable_name FROM _timescaledb_catalog.hypertable WHERE hypertable_schema = 'public'",
+      const hypertables = await pool.query<{ table_name: string }>(
+        "SELECT table_name FROM _timescaledb_catalog.hypertable WHERE schema_name = 'public'",
       );
-      const names = hypertables.rows.map((r) => r.hypertable_name);
+      const names = hypertables.rows.map((r) => r.table_name);
       expect(names).toContain('bars');
       expect(names).toContain('fills');
     } else {
