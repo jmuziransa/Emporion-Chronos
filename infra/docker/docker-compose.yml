@@ -1,0 +1,50 @@
+# Emporion Chronos — core stack (data plane).
+#
+# Brings up the two data services for local development and single-host
+# deploys: Postgres/Timescale (source of record) and Redis (hot store).
+# Application containers (api, relay, web, workers) join in later stages.
+#
+# Usage (from the repo root, after copying .env.example to .env):
+#   docker compose --env-file .env -f infra/docker/docker-compose.yml up -d
+#
+# TimescaleDB is preloaded so migrations take the hypertable path. The
+# database listens on loopback only — exposure to the internet is via the
+# Caddy reverse proxy on the host (D43), never a database port.
+
+name: emporion-chronos
+
+services:
+  postgres:
+    image: timescale/timescaledb:2.17.2-pg17
+    environment:
+      POSTGRES_USER: emporion
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: emporion
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U emporion -d emporion"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  redis:
+    image: redis:7.4-alpine
+    # Hot short-term store — never backed up, rebuilt from Postgres on
+    # restart. noeviction + the 2.08 MiB/symbol budget & 80% alarm (§12.2)
+    # mean the data plane sheds streams loudly, never silently.
+    command: ["redis-server", "--maxmemory", "512mb", "--maxmemory-policy", "noeviction"]
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  pg-data:

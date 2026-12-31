@@ -18,7 +18,7 @@ Built stage by stage (18 stages, hard stop between each):
 | ----- | ----- | ----------- | ----- |
 | 0 | P0 | Repo reset, `backup` branch, governance skeleton, CI | ✅ |
 | 1 | P0 | Shared types, Zod config, SLA constants | ✅ |
-| 2 | P0 | ~60-table Postgres/Timescale schema + seeds | ⬚ |
+| 2 | P0 | ~60-table Postgres/Timescale schema + seeds | ✅ |
 | 3 | P0 | Security vault, envelope encryption, key rotation | ⬚ |
 | 4 | P0.5 | WorldMonitor sidecar isolation contract | ⬚ |
 | 5 | P0.5 | Data plane, DQ gate, news ingest, permanent Parquet | ⬚ |
@@ -59,7 +59,14 @@ pnpm typecheck      # tsc --noEmit via turbo (per package)
 pnpm test           # unit + integration tests via turbo
 pnpm build          # build all packages via turbo
 pnpm license-check  # dependency license gate (infra/scripts/check-licenses.mjs)
+pnpm db:migrate     # apply packages/db/migrations (idempotent; Timescale when available)
+pnpm db:seed        # venues + FX/CFD instruments + worked demo fixtures (idempotent)
 ```
+
+Tests need a live Postgres at `DATABASE_URL` (CI provides a
+`timescale/timescaledb` service; locally see `infra/docker/docker-compose.yml`
+— the migrations take the hypertable path with Timescale and a partitioned
+fallback otherwise, both implemented and covered by tests).
 
 ## Governance
 

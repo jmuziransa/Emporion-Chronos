@@ -1,0 +1,34 @@
+{
+  "name": "@emporion/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Postgres/Timescale schema (16 numbered migrations, ~85 domain tables), idempotent migrate/seed runners, and RLS helpers. Sole order-path audit lives in relay_events.",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "migrations",
+    "seeds"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run",
+    "db:migrate": "tsx src/migrate.ts",
+    "db:seed": "tsx src/seed.ts"
+  },
+  "dependencies": {
+    "pg": "^8.16.3"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/pg": "^8.15.5",
+    "tsx": "^4.20.6",
+    "vitest": "^5.1.2"
+  }
+}

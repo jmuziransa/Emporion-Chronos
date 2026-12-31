@@ -13,6 +13,8 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "build": "turbo run build",
+    "db:migrate": "pnpm --filter @emporion/db run db:migrate",
+    "db:seed": "pnpm --filter @emporion/db run db:seed",
     "license-check": "node infra/scripts/check-licenses.mjs"
   },
   "devDependencies": {
@@ -22,5 +24,10 @@
     "turbo": "^2.11.17",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.77.0"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild"
+    ]
   }
 }

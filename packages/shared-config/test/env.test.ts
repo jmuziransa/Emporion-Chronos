@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
+  envSchema,
   monitorEnvSchema,
   parseEnv,
   parseEnvOrThrow,
@@ -126,18 +127,23 @@ describe('env mirrors .env.example', () => {
       m[1] === undefined ? [] : [m[1]],
     );
     expect(declared.length).toBeGreaterThan(20);
-    const parsed = parseEnvOrThrow({
+    // Compare against the schema's known keys (absent optionals are omitted
+    // from a parse output, so a parsed object is the wrong oracle).
+    const schemaKeys = Object.keys(envSchema.shape);
+    for (const key of declared) {
+      expect(schemaKeys, `.env.example key ${key} must exist in envSchema`).toContain(key);
+    }
+    // Sanity: the schema parses with every declared variable present.
+    parseEnvOrThrow({
       ...baseEnv,
       VAULT_KEK_BASE64: VALID_KEK,
       MONITOR_REDIS_PASSWORD: 'x',
       MONITOR_REDIS_TOKEN: 'x',
       WM_SESSION_SECRET: 'x',
       RELAY_SHARED_SECRET: 'x',
+      POSTGRES_PASSWORD: 'x',
       FRED_API_KEY: 'k',
       AI_LLM_API_KEY: 'k',
     });
-    for (const key of declared) {
-      expect(Object.hasOwn(parsed, key)).toBe(true);
-    }
   });
 });

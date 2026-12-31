@@ -74,6 +74,11 @@ const FEATURE_MOBILE_PUSH_F = envBoolean(false);
 
 const FREE_TIER_MAX_LIVE_VENUE_CONNECTIONS_F = envPositiveInt.default(1);
 
+/** Demo login password (seeded demo@emporion.local — paper venue only). */
+const DEMO_USER_PASSWORD_F = z.string().min(8).default('demo-password-emporion');
+/** Postgres container password for infra/docker/docker-compose.yml. */
+const POSTGRES_PASSWORD_F = z.string().min(1).optional();
+
 /* ── Flat Env schema: core required, contextual groups optional ── */
 
 export const envSchema = z.object({
@@ -118,6 +123,9 @@ export const envSchema = z.object({
   FEATURE_MOBILE_PUSH: FEATURE_MOBILE_PUSH_F,
 
   FREE_TIER_MAX_LIVE_VENUE_CONNECTIONS: FREE_TIER_MAX_LIVE_VENUE_CONNECTIONS_F,
+
+  DEMO_USER_PASSWORD: DEMO_USER_PASSWORD_F,
+  POSTGRES_PASSWORD: POSTGRES_PASSWORD_F,
 });
 
 export type Env = z.infer<typeof envSchema>;
